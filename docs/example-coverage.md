@@ -21,7 +21,7 @@ examples themselves, see [`examples/README.md`](../examples/README.md).
 | `client.sandboxes.create` (`labels`) | `sandbox_labels.py` | `client.sandboxes.create({...}, labels={"team": "payments"})` |
 | `client.sandboxes.list` | `sandbox_lifecycle_controller.py` | `page = client.sandboxes.list(page=1, limit=20)` |
 | `client.sandboxes.list` (`labels`) | `sandbox_labels.py` | `page = client.sandboxes.list(labels={"team": "payments"})` |
-| `client.sandboxes.get` | `sandbox_lifecycle_controller.py` | `sandbox = client.sandboxes.get(sandbox_id)` |
+| `client.sandboxes.get` | `sandbox_lifecycle_controller.py`, `filesystem_snapshot.py` | `sandbox = client.sandboxes.get(sandbox_id)` — an id or a name |
 | `client.sandboxes.update` | `sandbox_update.py` | `client.sandboxes.update(id, {"resources": {"cpu": 2}})` |
 | `client.sandboxes.pause` | `sandbox_lifecycle_controller.py` | `sandbox = client.sandboxes.pause(sandbox_id)` |
 | `client.sandboxes.resume` | `sandbox_lifecycle_controller.py` | `sandbox = client.sandboxes.resume(sandbox_id)` |
@@ -35,9 +35,12 @@ examples themselves, see [`examples/README.md`](../examples/README.md).
 | `sandbox.expose_port` / `.list_ports` / `.revoke_port` / `.get_url` | `preview_ports.py` | `url = sandbox.get_url(3000)`; `sandbox.expose_port(3000, slug=new_slug)` rotates it |
 | `sandbox.labels` | `sandbox_labels.py` | `sandbox.labels` — `{}` when it has none |
 | `sandbox.addressable` | — | `sandbox.addressable` — `wait_until_ready()` waits for it |
-| `client.sandboxes.create_snapshot` | `snapshot_fork_restore.py` (via `sandbox.snapshot`) | `pending = sandbox.snapshot({"name": "demo-snap"})` |
+| `client.sandboxes.create_snapshot` | `snapshot_fork_restore.py`, `filesystem_snapshot.py` (via `sandbox.snapshot`) | `pending = sandbox.snapshot({"name": "demo-snap"})` |
+| `client.sandboxes.create_snapshot` (`snapshot_type`) | `filesystem_snapshot.py` | `pending = sandbox.snapshot({"snapshot_type": "filesystem"})` — `/workspace` only, no process memory |
 | `client.sandboxes.get_snapshot` | `snapshot_fork_restore.py` | `snap = client.sandboxes.get_snapshot(snapshot_id)` |
-| `client.sandboxes.delete_snapshot` | `snapshot_fork_restore.py` | `client.sandboxes.delete_snapshot(snapshot_id)` |
+| `client.sandboxes.wait_for_snapshot` | `filesystem_snapshot.py` | `snap = client.sandboxes.wait_for_snapshot(pending.id)` |
+| `client.sandboxes.delete_snapshot` | `snapshot_fork_restore.py`, `filesystem_snapshot.py` | `client.sandboxes.delete_snapshot(snapshot_id)` |
+| `client.sandboxes.list_snapshots` | `filesystem_snapshot.py` | `snaps = client.sandboxes.list_snapshots(sandbox.id, limit=50)` |
 | `sandbox.last_crash` / `agent.last_crash` | `last_crash.py` | `crash = sandbox.last_crash` — `None`, or `reason` / `at` / `storage_reset` |
 | `sandbox.update` | `sandbox_update.py` | `sandbox.update({"resources": {"cpu": 2}}, allow_egress=["api.github.com"])` |
 | `sandbox.snapshot` | `snapshot_fork_restore.py` | `pending = sandbox.snapshot({"name": "demo-snap"})` |
@@ -114,6 +117,7 @@ examples themselves, see [`examples/README.md`](../examples/README.md).
 | Sandbox labels | `examples/sandbox_labels.py` | Create two labelled sandboxes → list by one label → narrow by two → delete |
 | Crash reporting | `examples/last_crash.py` | Create → mark file → force OOM → poll `last_crash` → check `storage_reset` → delete |
 | Snapshot fork & restore | `examples/snapshot_fork_restore.py` | Write state → snapshot → modify → `restore` create → fork → cleanup |
+| Filesystem-only snapshot | `examples/filesystem_snapshot.py` | Create (or `NEEV_SANDBOX`) → write file → `filesystem` snapshot → wait for Ready → `full` snapshot → list with types → cleanup |
 | Async workflow | `examples/async_sandbox.py` | `AsyncNeevAI` create → wait → exec → delete |
 | Files API | `examples/files_api.py` | Write, read_text, list (recursive) |
 | Upload & download | `examples/upload_download.py` | Chunked `upload_file` with progress → `download_file` → compare sizes |
