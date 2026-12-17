@@ -57,6 +57,7 @@ These need only your credentials. Start with `templates_list.py`.
 | [`sandbox_labels.py`](sandbox_labels.py) | Label sandboxes and find them by label |
 | [`byoi_create.py`](byoi_create.py) | Create a sandbox from your own image |
 | [`snapshot_fork_restore.py`](snapshot_fork_restore.py) | Snapshot, restore into a new sandbox, fork |
+| [`filesystem_snapshot.py`](filesystem_snapshot.py) | Filesystem-only and full snapshots, listed with their types; `NEEV_SANDBOX` snapshots an existing sandbox instead of a new one |
 | [`async_sandbox.py`](async_sandbox.py) | The same workflow with `AsyncNeevAI` |
 | [`files_api.py`](files_api.py) | Write, read and list files |
 | [`upload_download.py`](upload_download.py) | Upload and download a large file with progress |
@@ -196,97 +197,106 @@ uv run python examples/snapshot_fork_restore.py
 ```
 → `[snapshot] created sandbox …` → `[snapshot] ready: …` → `[snapshot] wrote original state` → `[snapshot] snapshot pending: … (status=…)` → `[snapshot] snapshot ready` → `before restore:` → `modified state` → `[snapshot] restored sandbox … from snapshot` → `after restore:` → `original state` → `[snapshot] forked sandbox … (snapshot-fork)` → `[snapshot] fork inherited: original state` → `[snapshot] deleting fork …` → `[snapshot] deleting restored sandbox …` → `[snapshot] deleting sandbox …` → `[snapshot] deleting snapshot …`.
 
-**12. Async client**
+**12. Filesystem-only snapshot**
+
+```bash
+NEEV_SNAPSHOT_NAME=fs-demo uv run python examples/filesystem_snapshot.py
+```
+→ `[fs-snapshot] created sandbox …` → `[fs-snapshot] wrote demo/message.txt` → `[fs-snapshot] filesystem snapshot pending: … (status=Pending)` → `[fs-snapshot] ready: id=… type=filesystem status=Ready` → `[fs-snapshot] full snapshot pending: …` → `[fs-snapshot] ready: id=… type=full status=Ready` → `snapshots of fs-snapshot-demo-…:` with one line per snapshot (up to 50) (`*` marks the ones just created) → `[fs-snapshot] deleting snapshot …` (×2) → `[fs-snapshot] deleting sandbox …`.
+
+Set `NEEV_SANDBOX=<name or id>` to snapshot an existing, running sandbox instead (it is not deleted; its `/workspace` needs at least one file, since a filesystem snapshot of an empty workspace fails), and `NEEV_KEEP_SNAPSHOTS=1` to keep the snapshots. With `NEEV_SNAPSHOT_TYPE=bogus` the SDK rejects the type before sending the request; the example prints that `error: …` and exits 1.
+
+**13. Async client**
 ```bash
 uv run python examples/async_sandbox.py
 ```
 → `[async] creating sandbox (…)…` → `created … (phase: …)` → `[async] waiting until ready…` → `ready at …` → `exec stdout: hello from async (exit 0)` → `[async] deleting sandbox …`.
 
-**13. Files**
+**14. Files**
 ```bash
 uv run python examples/files_api.py
 ```
 → `[files] creating sandbox (…)…` → `[files] ready: …` → `read_text: Hello from files API` → `  …: demo/… (N bytes)` (one line per entry under `demo/`) → `stat: … is a … of N bytes` → `exists demo/hello.txt: True` → `exists demo/missing: False` → `moved: exists archive copy = True` → `removed demo/nested: exists = False` → `watch: … …` (only if a change arrives in the 2s watch) → `[files] deleting sandbox …`.
 
-**14. Upload and download a large file**
+**15. Upload and download a large file**
 ```bash
 uv run python examples/upload_download.py
 ```
 → `uploaded N% (…/… bytes)` (one line, updated in place) → `uploaded 8388608 bytes` → `downloaded 8388608 bytes` → `sizes match`.
 
-**15. Preview URLs**
+**16. Preview URLs**
 ```bash
 uv run python examples/preview_ports.py
 ```
 → `[ports] creating sandbox (…)…` → `[ports] ready: …` → `[ports] server listening on :3000` → `preview URL: …` → `exposed ports: [3000]` → `rotated preview URL: … (old URL no longer works)` → `revoked; exposed ports: []` → `[ports] deleting sandbox …`.
 
-**16. Audit trail**
+**17. Audit trail**
 ```bash
 uv run python examples/audit_trail.py
 ```
 → `ready: …` → `HH:MM:SS <type_name> <what>` (one line per call, program and connection, newest first; a program or connection ends with `<- exec by <who>` for the call that started it) → `N events ended in failure`.
 
-**17. Terminal (PTY)**
+**18. Terminal (PTY)**
 ```bash
 uv run python examples/pty.py
 ```
 Runs a short shell session for you; nothing to type. → `[pty] creating sandbox (…)…` → `[pty] ready: …` → the raw terminal output: the shell echoes `echo hello-from-pty && uname -a`, then prints `hello-from-pty` and the `uname -a` line → `[pty] pty exited with code …` → `[pty] deleting sandbox …`.
 
-**18. SSH tunnel**
+**19. SSH tunnel**
 ```bash
 uv run python examples/ssh_tunnel.py
 ```
 Needs `ssh`, `rsync` and `curl` on your machine. It always uses the `mcr.microsoft.com/devcontainers/python:3.12` image, whatever `NEEV_SANDBOX_TEMPLATE_ID` says. → `[ssh] creating sandbox from mcr.microsoft.com/devcontainers/python:3.12…` → `[ssh] ready: …` → `[ssh] tunnel on …:… — e.g. ssh -p … neev@localhost` → `[ssh] exec: uname + workspace listing` → the `uname -a` line and a listing of `/workspace` → `[ssh] rsync: local dir → sandbox:/workspace/uploaded` → `shipped over rsync` → `[ssh] port-forward: python http.server in sandbox → http://localhost:18080` → `shipped over rsync` (fetched with `curl` through the forward) → `[ssh] tunnel closed` → `[ssh] deleting sandbox …`.
 
-**19. Streaming exec**
+**20. Streaming exec**
 ```bash
 uv run python examples/streaming_exec.py
 ```
 → `[+    Nms] creating sandbox…` → `[+…ms] stdout: Starting download...` → `stdout: Download progress: 20%` … `100%` (one line about every second) → `stdout: Download completed` → `exit 0` → `deleting sandbox…`.
 
-**20. Processes**
+**21. Processes**
 ```bash
 uv run python examples/processes.py
 ```
 → `[processes] creating sandbox (…)…` → `[processes] connect_url: …` → `[processes] phase=…` (one line per poll) → `[processes] ready: …` → `[processes] started process …` → `line-0` → `line-1` → `line-2` (it stops following after three lines) → `[processes] polled N log entries (cursor=…)` → `[processes] listed N process(es)` → `[processes] process exited with code …` → `[processes] deleting sandbox …`.
 
-**21. Process pool**
+**22. Process pool**
 ```bash
 uv run python examples/process_pool.py
 ```
 → `[process-pool] creating sandbox (…)…` → `[process-pool] connect_url: …` → `[process-pool] ready: …` → `[process-pool] started worker 0: …` (and workers 1, 2) → `[process-pool] listed N process(es)` → `[process-pool] … state=…` (one per worker) → `[process-pool] kill_all signalled … process(es)` → `[process-pool] … exit_code=…` (one per worker) → `[process-pool] deleting sandbox …`.
 
-**22. Code interpreter**
+**23. Code interpreter**
 ```bash
 uv run python examples/code_interpreter.py
 ```
 Always uses the `sb-ubuntu-26-04-interpreter` template. → `stdout: 42` → `last value: 80 cell: … ended: …` → `ended: … - ZeroDivisionError division by zero` → `x visible in a new context: False` → `contexts: […]`.
 
-**23. Docker**
+**24. Docker**
 ```bash
 uv run python examples/docker.py
 ```
 Always uses the `sb-ubuntu-26-04-docker` template. → `ready: …` → the `hello-world` container's output, starting `Hello from Docker!`.
 
-**24. Parallel fan-out**
+**25. Parallel fan-out**
 ```bash
 uv run python examples/parallel_fanout.py
 ```
 → `[fanout] provisioning 3 sandboxes…` → `[fanout] analyzing repo 1…` (and 2, 3, in any order) → `[fanout] repo 1 -> … Python files` → `[fanout] repo 2 -> … TypeScript files` → `[fanout] repo 3 -> … Go files` → `Analysis complete:` → `  Total repositories: 3` → `  Total source files: …` → `[fanout] deleting sandboxes…`.
 
-**25. Metrics under load**
+**26. Metrics under load**
 ```bash
 uv run python examples/sandbox_metrics.py
 ```
 → `[metrics] creating sandbox (…)…` → `[metrics] ready: …` → `[metrics] starting report generation job` → `[metrics] batch N/8 complete — checking sandbox health…` and `[metrics] batch N/8: <metric>=…(Npts) …` (one pair per 15-second batch; stops after batch 3 once any metric has data) → `metrics for sandbox … (… -> …):` → `  <metric>: N points, last=…` (one line per metric) → `[metrics] deleting sandbox …`.
 
-**26. Raw API request**
+**27. Raw API request**
 ```bash
 uv run python examples/raw_request.py
 ```
 Creates no sandbox. → `raw templates: N item(s)` → `  … — …` (one line per template, up to 3) → `raw sandboxes: … total in project`.
 
-**27. Lifecycle controller**
+**28. Lifecycle controller**
 ```bash
 uv run python examples/sandbox_lifecycle_controller.py list --limit 20
 ```
@@ -294,25 +304,25 @@ uv run python examples/sandbox_lifecycle_controller.py list --limit 20
 
 ### Agents
 
-**28. Create an agent**
+**29. Create an agent**
 ```bash
 uv run python examples/create_agent.py
 ```
 → `templates: …` → `created … (status: …, sandbox: …)` → `ready` → an `ls -la` listing of the agent's workspace (includes `notes.md`) → `resized` → `paused (status: …)` → `deleted`.
 
-**29. Agent ports, keepalive and audit trail**
+**30. Agent ports, keepalive and audit trail**
 ```bash
 uv run python examples/agent_ports_audit.py
 ```
 → `ready: … (idle window: …)` → `preview URL: …` → `rotated to: … (the old URL no longer works)` → `exposed ports: [3000]` → `HH:MM:SS <type_name> <operation or program> <status>` (one line per audit event).
 
-**30. Agent auto-resume**
+**31. Agent auto-resume**
 ```bash
 uv run python examples/agent_auto_resume.py
 ```
 → `created agent …, waiting for it to be Ready...` → `agent is Ready; wrote auto-resume-marker.txt into its sandbox …` → `agent paused (status: Paused)` → `reading auto-resume-marker.txt from the paused agent, without calling resume()...` → `file read back intact after N.Ns` → `agent status now: Ready` → `RESULT: woke automatically` (or `the read was refused with 429 and the agent is still Paused (…)` → `calling resume() and reading the file again...` → `file read back intact after N.Ns` → … → `RESULT: resumed explicitly` where automatic wake-up is off) → `deleted agent …`.
 
-**31. Agent snapshot, fork and rollback**
+**32. Agent snapshot, fork and rollback**
 ```bash
 uv run python examples/agent_snapshot_fork_rollback.py
 ```
@@ -322,19 +332,19 @@ uv run python examples/agent_snapshot_fork_rollback.py
 
 These call a model. They use `NEEV_API_KEY` for inference unless you set `NEEV_INFERENCE_API_KEY`, and the model is `gpt-oss-120b` unless you set `NEEV_MODEL`.
 
-**32. Minimal agent loop**
+**33. Minimal agent loop**
 ```bash
 uv run python examples/agent_patterns/minimal_agent.py
 ```
 → `AI code-interpreter (<model> -> Neev sandbox)` → `task: Print every prime number below 50, …` → `[sandbox] creating (template=…)…` → for each step: `━━━━━ step N ━━━━━` → `[model] calling … with N messages…` → `[model] tokens: prompt=… completion=… total=…` → `[model] requested N tool call(s)` → `[tool] run_shell` and `  $ <command>` → `  ┌─ live output ───…` → the command's output as it runs → `  └─ exit 0 ───…` → `[tool] returned N bytes to the model` … → `✅ final answer:` → the model's answer → `[sandbox] deleting …`.
 
-**33. Ready-made agent tools**
+**34. Ready-made agent tools**
 ```bash
 uv run python examples/agent_patterns/agent_tools_loop.py
 ```
 → `[sandbox] …` → `[tool] <name>({…}) -> {…}` (one line per tool call, as the model writes and runs `fib.py`) → `[answer] …` (the model's reply with the last Fibonacci number) → `[sandbox] deleted …`.
 
-**34. LangGraph agent**
+**35. LangGraph agent**
 ```bash
 uv sync --extra agents
 uv run --extra agents python examples/agent_patterns/langchain_agent.py
@@ -345,13 +355,13 @@ uv run --extra agents python examples/agent_patterns/langchain_agent.py
 
 These also call a model, and save their result under `examples/workflow_examples/output/`.
 
-**35. Repository analyzer**
+**36. Repository analyzer**
 ```bash
 uv run python examples/workflow_examples/repo_analyzer.py
 ```
 → `[sandbox] creating (template=…)…` → `[sandbox] created …; waiting until ready…` → `[sandbox] ready: …` → `[bootstrap] git available` and `[bootstrap] ripgrep available` (or `installing … via …` lines if the template lacks them) → `[clone] fetching https://github.com/NeevCloudAI/neev-sdk-python…` → `[clone] done (…)` → for each step: `[model] calling … (step N)…` → `  tokens: …` → `  $ <command>` with its live output between `┌─ live output` and `└─ exit N` … → the four-section report → `[artifact] saved N bytes → …/output/repo-analysis.md` → `[sandbox] deleting …`. Pass `--repo <url>` to analyze another repository.
 
-**36. Browser agent**
+**37. Browser agent**
 ```bash
 uv run python examples/workflow_examples/browser_agent.py --query "AI"
 ```
