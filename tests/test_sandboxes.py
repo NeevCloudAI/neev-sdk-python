@@ -71,6 +71,15 @@ def test_sandboxes_create_with_model_instance(mock_transport):
     client.close()
 
 
+def test_sandboxes_create_with_desktop(mock_transport):
+    client = _make_client(mock_transport)
+    sb = client.sandboxes.create(
+        {"sandbox_template_id": "sb-ubuntu-26-04-dev", "desktop": {"enabled": True}}
+    )
+    assert sb.data["desktop"] == {"enabled": True}
+    client.close()
+
+
 def test_sandboxes_create_allow_internet(mock_transport):
     client = _make_client(mock_transport)
     sb = client.sandboxes.create(

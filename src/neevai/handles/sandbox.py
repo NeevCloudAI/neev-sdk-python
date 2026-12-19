@@ -32,6 +32,7 @@ from neevai.types import (
 if TYPE_CHECKING:
     from neevai.resources.sandboxes import AsyncSandboxes, Sandboxes
     from neevai.runtime.code import AsyncSandboxCode, SandboxCode
+    from neevai.runtime.computer import AsyncSandboxComputer, SandboxComputer
     from neevai.runtime.connection import (
         AsyncSandboxConnection,
         AsyncSandboxFiles,
@@ -483,6 +484,11 @@ class Sandbox:
     def code(self) -> SandboxCode:
         """Runs code in persistent kernels; needs a sandbox from the interpreter template."""
         return self._connection().code
+
+    @property
+    def computer(self) -> SandboxComputer:
+        """Sees and drives the sandbox desktop; needs a sandbox created with a desktop."""
+        return self._connection().computer
 
     @property
     def pty(self) -> SandboxPty:
@@ -997,6 +1003,11 @@ class AsyncSandbox:
     def code(self) -> AsyncSandboxCode:
         """Runs code in persistent kernels; needs a sandbox from the interpreter template."""
         return self._connection().code
+
+    @property
+    def computer(self) -> AsyncSandboxComputer:
+        """Sees and drives the sandbox desktop; needs a sandbox created with a desktop."""
+        return self._connection().computer
 
     @property
     def pty(self) -> AsyncSandboxPty:

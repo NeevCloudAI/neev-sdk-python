@@ -287,6 +287,10 @@ ALL_TOOLS = [
     "move_path",
     "delete_path",
     "list_processes",
+    "computer_screenshot",
+    "computer_click",
+    "computer_type",
+    "computer_key",
 ]
 
 SAFE_TOOLS = ["run_command", "write_file", "read_file", "stat_path", "move_path", "delete_path"]
@@ -338,6 +342,9 @@ def test_public_names():
             "DeletePathToolResult",
             "ListProcessesToolResult",
             "ListedProcess",
+            "ComputerScreenshotToolResult",
+            "ComputerClickToolResult",
+            "ComputerInputToolResult",
         ]
     )
     assert not hasattr(agent_tools, "truncate")
@@ -426,7 +433,7 @@ def test_descriptions_and_parameters_are_read_only(mutate: Any):
     for mapping in (DESCRIPTIONS, PARAMETERS, TITLES, run_command, run_command["properties"]):
         with pytest.raises(TypeError, match="read-only"):
             mutate(mapping)
-    assert len(DESCRIPTIONS) == 13 and len(PARAMETERS) == 13 and len(TITLES) == 13
+    assert len(DESCRIPTIONS) == 17 and len(PARAMETERS) == 17 and len(TITLES) == 17
     assert type(run_command["required"]) is not list and isinstance(run_command["required"], list)
     for mutate_list in LIST_MUTATIONS:
         with pytest.raises(TypeError, match="read-only"):

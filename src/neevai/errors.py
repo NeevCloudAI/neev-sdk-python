@@ -150,6 +150,16 @@ class ServiceUnavailableError(InternalServerError):
     pass
 
 
+class ComputerUseNotEnabledError(NeevAIError):
+    """Raised by ``sandbox.computer`` when the sandbox was created without a desktop."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "computer use is not enabled on this sandbox; "
+            'create it with desktop={"enabled": True} (at least 2 GB)'
+        )
+
+
 def parse_error_body(text: str) -> dict[str, Any] | None:
     """Parses an error response body for ``error_from_status``.
 

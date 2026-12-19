@@ -1,6 +1,7 @@
-"""Canonical ``<runtime>`` slot — runtime clients (connection + files + exec + processes + code)."""
+"""Canonical ``<runtime>`` slot — runtime clients (connection + files + exec + processes + code + computer)."""
 
 from neevai.runtime.code import AsyncSandboxCode, SandboxCode
+from neevai.runtime.computer import AsyncSandboxComputer, SandboxComputer
 from neevai.runtime.connection import (
     AsyncSandboxConnection,
     AsyncSandboxFiles,
@@ -25,4 +26,6 @@ __all__ = [
     "AsyncProcess",
     "SandboxCode",
     "AsyncSandboxCode",
+    "SandboxComputer",
+    "AsyncSandboxComputer",
 ]

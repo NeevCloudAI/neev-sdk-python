@@ -17,10 +17,10 @@ import copy
 import json
 from typing import Any
 
-from neevai.agent_tools import SandboxTools, ToolResult, ToolSpec
+from neevai.agent_tools import SandboxTools, ToolResult, ToolSpec, _screenshot_parts
 
 try:
-    from agents import FunctionTool
+    from agents import FunctionTool, ToolOutputImage, ToolOutputText
     from agents.tool_context import ToolContext
 except ImportError as e:  # pragma: no cover
     raise ImportError(
@@ -36,13 +36,23 @@ def to_openai_agents(tools: SandboxTools) -> list[FunctionTool]:
 
 
 def _function_tool(spec: ToolSpec[ToolResult]) -> FunctionTool:
-    async def invoke(_ctx: ToolContext[Any], raw: str) -> str:
+    async def invoke(
+        _ctx: ToolContext[Any], raw: str
+    ) -> str | list[ToolOutputImage | ToolOutputText]:
         try:
             args = json.loads(raw or "{}")
         except json.JSONDecodeError:
             return json.dumps({"error": f"invalid arguments for {spec.name}: not JSON"})
         # The sandbox client is synchronous; keep it off the event loop.
-        return json.dumps(await asyncio.to_thread(spec.call, args))
+        result = await asyncio.to_thread(spec.call, args)
+        image = _screenshot_parts(spec.name, result)
+        if image is None:
+            return json.dumps(result)
+        data, media_type, text = image
+        return [
+            ToolOutputImage(image_url=f"data:{media_type};base64,{data}"),
+            ToolOutputText(text=text),
+        ]
 
     return FunctionTool(
         name=spec.name,

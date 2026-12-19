@@ -17,7 +17,14 @@ import json
 from collections.abc import AsyncIterable, AsyncIterator
 from typing import Any
 
-from neevai.agent_tools import FATAL_RESULT, FatalGuard, SandboxTools, ToolResult, ToolSpec
+from neevai.agent_tools import (
+    FATAL_RESULT,
+    FatalGuard,
+    SandboxTools,
+    ToolResult,
+    ToolSpec,
+    _screenshot_parts,
+)
 
 try:
     from claude_agent_sdk import (
@@ -89,6 +96,15 @@ class ClaudeTools:
         async def handler(args: dict[str, Any]) -> dict[str, Any]:
             # The sandbox client is synchronous; keep it off the event loop.
             result = await asyncio.to_thread(self.guard.call, spec, args)
+            image = _screenshot_parts(spec.name, result)
+            if image is not None:
+                data, media_type, text = image
+                return {
+                    "content": [
+                        {"type": "image", "data": data, "mimeType": media_type},
+                        {"type": "text", "text": text},
+                    ]
+                }
             text = json.dumps(result)
             return {"content": [{"type": "text", "text": text}], "is_error": result is FATAL_RESULT}
 

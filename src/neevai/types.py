@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel
 
@@ -41,6 +41,7 @@ __all__ = [
     "ProcessStatus",
     "RestoreSandboxRequest",
     "SandboxData",
+    "SandboxDesktop",
     "SandboxEgressConfig",
     "SandboxEgressRule",
     "SandboxEgressRules",
@@ -145,6 +146,9 @@ from neevai.generated.aiagent import (  # noqa: F401
 )
 from neevai.generated.aiagent import (  # noqa: F401
     Sandbox as _GeneratedSandbox,
+)
+from neevai.generated.aiagent import (  # noqa: F401
+    SandboxDesktop as SandboxDesktop,
 )
 from neevai.generated.aiagent import (  # noqa: F401
     SandboxEgressConfig as SandboxEgressConfig,
@@ -500,3 +504,41 @@ class CodeContext(BaseModel):
     cwd: str | None = None
     # Resident memory in MiB.
     rss_mib: int
+
+
+class ComputerPoint(BaseModel):
+    """Where the pointer ended up after a mouse action, in display pixels."""
+
+    x: int
+    y: int
+
+
+class ComputerDisplay(BaseModel):
+    """A sandbox desktop's display; mouse coordinates are in its pixels."""
+
+    kind: str | None = None
+    width: int | None = None
+    height: int | None = None
+
+
+class ComputerStatus(BaseModel):
+    """Whether a sandbox's desktop is up, and its display once it is."""
+
+    ready: bool
+    display: ComputerDisplay | None = None
+
+
+class ComputerBatchError(BaseModel):
+    """Why a batch step failed."""
+
+    reason: str | None = None
+    message: str | None = None
+
+
+class ComputerBatchResult(BaseModel):
+    """The outcome of ``sandbox.computer.batch``: one result per step that ran."""
+
+    results: list[dict[str, Any]]
+    # Index of the step that failed, when one did.
+    failed_at: int | None = None
+    error: ComputerBatchError | None = None
