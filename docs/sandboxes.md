@@ -15,6 +15,7 @@ The snippets use the sync client, `NeevAI`. `AsyncNeevAI` has the same methods: 
 | [Commands and processes](#commands-and-processes) | `sandbox.exec()`, `sandbox.exec_stream()`, `sandbox.processes` | [`processes.py`](../examples/processes.py) |
 | [Files](#files) | `sandbox.files` | [`files_api.py`](../examples/files_api.py) |
 | [Code interpreter](#code-interpreter) | `sandbox.code` | [`code_interpreter.py`](../examples/code_interpreter.py) |
+| [Computer use](#computer-use) | `sandbox.computer` | [`computer_use.py`](../examples/computer_use.py) |
 | [Terminals and SSH](#terminals-and-ssh) | `sandbox.pty`, `sandbox.ssh()` | [`pty.py`](../examples/pty.py) |
 | [Preview URLs](#preview-urls) | `sandbox.get_url()`, `sandbox.expose_port()` | [`preview_ports.py`](../examples/preview_ports.py) |
 | [Network egress](#network-egress) | `allow_internet`, `allow_egress`, `egress_add`, `egress_remove` | [`update_resize_egress.py`](../examples/update_resize_egress.py) |
@@ -215,6 +216,34 @@ sandbox.code.run("import os; print(os.getcwd())", context=ctx,
 ```
 
 See [`code_interpreter.py`](../examples/code_interpreter.py) · [reference](./api-reference.md#code-interpreter)
+
+## Computer use
+
+A sandbox created with a desktop has a screen its apps draw on. `sandbox.computer` takes
+screenshots of it and drives its mouse and keyboard. The desktop needs at least 2 GB of
+memory; `sb-ubuntu-26-04-playwright` turns it on by default.
+
+```python
+sandbox = client.sandboxes.create({
+    "sandbox_template_id": "sb-ubuntu-26-04-playwright",
+    "desktop": {"enabled": True},
+    "resources": {"memory_gb": 2},
+})
+sandbox.wait_until_ready()
+
+sandbox.computer.click(640, 60)
+sandbox.computer.type("hello")
+sandbox.computer.key("enter")
+png = sandbox.computer.screenshot()
+```
+
+Coordinates are in display pixels; `status()` reports the display size, and the mouse
+methods return where the pointer ended up. `batch()` runs up to 32 steps in one call: a
+step that fails while running comes back in `failed_at` and `error`, while a malformed
+batch (an invalid step, over 32 steps, too much typed text) is refused with a 4xx and
+raises. On a sandbox without a desktop every call raises `ComputerUseNotEnabledError`.
+
+See [`computer_use.py`](../examples/computer_use.py) · [reference](./api-reference.md#computer-use)
 
 ## Terminals and SSH
 

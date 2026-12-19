@@ -17,7 +17,7 @@ where a method streams. Each product ends with a table of sync and async one-lin
   - [`client.sandboxes`](#clientsandboxes), [Snapshots, fork and rollback](#snapshots-fork-and-rollback), [Audit trail](#audit-trail)
   - [`client.templates`](#clienttemplates)
   - [Sandbox handle](#sandbox-handle)
-  - [Commands and processes](#commands-and-processes), [Files](#files), [Code interpreter](#code-interpreter), [Terminals and SSH](#terminals-and-ssh)
+  - [Commands and processes](#commands-and-processes), [Files](#files), [Code interpreter](#code-interpreter), [Computer use](#computer-use), [Terminals and SSH](#terminals-and-ssh)
   - [Low-level connection types](#low-level-connection-types)
   - [Sandbox snippets](#sandbox-snippets)
 - [Agents](#agents): [`client.agents`](#clientagents), [`client.agent_templates`](#clientagent_templates), [`Agent` handle](#agent-handle), [Agent snippets](#agent-snippets)
@@ -202,7 +202,7 @@ update the handle in place.
 | `audit(*, from_=None, to=None, cursor=None, limit=None, operation=None, status=None, actor_type=None, actor_uid=None, credential_uid=None)` | method |
 | `expose_port(port, *, slug=None)` / `list_ports()` / `revoke_port(port)` / `get_url(port, wait_until_ready=True, timeout_ms=60000, poll_interval_ms=2000, *, slug=None)` | methods: preview ports |
 | `exec(...)` / `exec_stream(...)` | methods: [Commands and processes](#commands-and-processes) |
-| `files` / `processes` / `code` / `pty` | properties: [Files](#files), [Commands and processes](#commands-and-processes), [Code interpreter](#code-interpreter), [Terminals and SSH](#terminals-and-ssh) |
+| `files` / `processes` / `code` / `computer` / `pty` | properties: [Files](#files), [Commands and processes](#commands-and-processes), [Code interpreter](#code-interpreter), [Computer use](#computer-use), [Terminals and SSH](#terminals-and-ssh) |
 | `ssh(port=None, host="127.0.0.1")` | method: [Terminals and SSH](#terminals-and-ssh) |
 | `to_json()` | method |
 
@@ -306,6 +306,39 @@ print(run.text, run.end_reason)  # 6 ok
 
 ctx = sandbox.code.create_context(cwd="project")
 sandbox.code.run("import os; print(os.getcwd())", context=ctx)
+```
+
+### Computer use
+
+Sandboxes created with `desktop={"enabled": True}` (at least 2 GB of memory) have a
+desktop. `sandbox.computer` sees and drives it; coordinates are in display pixels.
+
+| Method | Returns | Summary |
+| ------ | ------- | ------- |
+| `status()` | `ComputerStatus` | Whether the desktop is up (`ready`) and its `display` size. |
+| `screenshot(format="png", quality=None)` | `bytes` | The whole screen as PNG or JPEG; `quality` (1-100) applies to JPEG. |
+| `move(x, y)` | `ComputerPoint` | Moves the pointer. |
+| `click(x, y, *, button="left", double=False)` | `ComputerPoint` | Clicks `left`, `right` or `middle`, twice when `double`. |
+| `drag(x, y, to_x, to_y, *, button="left")` | `ComputerPoint` | Presses at `x`, `y`, moves to `to_x`, `to_y` and releases. |
+| `scroll(x, y, direction, amount=1)` | `ComputerPoint` | Scrolls `up`, `down`, `left` or `right` by up to 50 notches. |
+| `type(text)` | `None` | Types up to 4096 characters into the focused window. |
+| `key(key)` | `None` | Presses a key or combination, such as `enter` or `ctrl+l`. |
+| `batch(steps)` | `ComputerBatchResult` | Runs up to 32 `{"action": ..., **fields}` steps, stopping at the first failure; only the last may be a `screenshot`. A step that fails while running comes back in `failed_at` and `error`; a malformed batch (an invalid step, over 32 steps, too much typed text) is refused with a 4xx and raises. |
+| `is_enabled()` | `bool` | Whether the sandbox has a desktop; asked once per connection, without raising `ComputerUseNotEnabledError`. |
+
+The mouse methods return `ComputerPoint`, the pointer's `x` and `y` afterwards.
+A sandbox without a desktop raises `ComputerUseNotEnabledError` before any input is sent.
+`AsyncSandbox` has the same methods with `await`.
+
+```python
+sandbox.computer.click(640, 60)
+sandbox.computer.type("news")
+result = sandbox.computer.batch([
+    {"action": "key", "key": "enter"},
+    {"action": "wait", "wait_ms": 500},
+    {"action": "screenshot"},
+])
+print(result.failed_at, result.results[-1]["width"])
 ```
 
 ### Terminals and SSH
@@ -543,7 +576,8 @@ with model-ready descriptions and JSON Schemas. No framework dependency. Guide:
 | Tools | `SandboxTools(sandbox, *, allow_preview=False, allow_rollback=False, allow_processes=False)` | `AsyncSandboxTools(sandbox, ...)` |
 | Enabled tool names | `tools.names()` | `tools.names()` |
 | Run a model tool call | `tools.call(name, args)` | `await tools.call(name, args)` |
-| Tool methods | `run_command`, `write_file`, `read_file`, `stat_path`, `move_path`, `delete_path`, `expose_port`, `checkpoint`, `rollback`, `start_process`, `read_process_output`, `stop_process`, `list_processes` | same, with `await` |
+| Tool methods | `run_command`, `write_file`, `read_file`, `stat_path`, `move_path`, `delete_path`, `expose_port`, `checkpoint`, `rollback`, `start_process`, `read_process_output`, `stop_process`, `list_processes`, `computer_screenshot`, `computer_click`, `computer_type`, `computer_key` | same, with `await` |
+| Tools with the `computer_*` tools on a desktop | `SandboxTools.create(sandbox, ...)` | `await AsyncSandboxTools.create(sandbox, ...)` |
 | Descriptions / schemas / titles | `DESCRIPTIONS[name]`, `PARAMETERS[name]`, `TITLES[name]` | same |
 | Specs for a framework | `tools.specs()` (`spec.call(args)` returns the result) | `tools.specs()` (`await spec.call(args)`) |
 | Stop a run on a fatal error | `FatalGuard().call(spec, args)`, then `guard.raise_if_failed()` | `await guard.acall(spec, args)` |

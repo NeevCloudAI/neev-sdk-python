@@ -286,12 +286,14 @@ class SandboxConnection:
         )
         self.files = SandboxFiles(self)
         from neevai.runtime.code import SandboxCode
+        from neevai.runtime.computer import SandboxComputer
         from neevai.runtime.processes import SandboxProcesses
         from neevai.runtime.pty import SandboxPty
         from neevai.runtime.ssh import SandboxSsh
 
         self.processes = SandboxProcesses(self)
         self.code = SandboxCode(self)
+        self.computer = SandboxComputer(self)
         self.pty = SandboxPty(self)
         self.ssh = SandboxSsh(self)
 
@@ -597,12 +599,14 @@ class AsyncSandboxConnection:
         )
         self.files = AsyncSandboxFiles(self)
         from neevai.runtime.code import AsyncSandboxCode
+        from neevai.runtime.computer import AsyncSandboxComputer
         from neevai.runtime.processes import AsyncSandboxProcesses
         from neevai.runtime.pty import AsyncSandboxPty
         from neevai.runtime.ssh import AsyncSandboxSsh
 
         self.processes = AsyncSandboxProcesses(self)
         self.code = AsyncSandboxCode(self)
+        self.computer = AsyncSandboxComputer(self)
         self.pty = AsyncSandboxPty(self)
         self.ssh = AsyncSandboxSsh(self)
 

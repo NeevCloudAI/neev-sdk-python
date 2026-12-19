@@ -18,11 +18,18 @@ with U+FFFD in place of bad bytes. A ``resource_exhausted`` 429 on
 ``start_process`` is an error result as well: stopping a process or retrying
 shortly is the model's next move, and so is an edge 524 on ``run_command``,
 which means the command was silent too long.
+
+The computer_* tools are offered only by tools built with ``create()``, which asks
+the sandbox whether it has a desktop; a failed check leaves them out. The
+constructor cannot wait on the runtime, so it never offers them.
+computer_screenshot returns the image as base64 in ``data``; the framework
+adapters hand it to the model as an image, not text.
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import math
 import re
@@ -54,11 +61,20 @@ from neevai.errors import (
     NeevAIError,
     NotFoundError,
     RateLimitError,
+    ServiceUnavailableError,
 )
 
 if TYPE_CHECKING:
     from neevai.handles.sandbox import AsyncSandbox, Sandbox
-    from neevai.types import FileEntry, ProcessInfo, ProcessLogsPage, ProcessStatus, Snapshot
+    from neevai.runtime.computer import Button, ImageFormat
+    from neevai.types import (
+        ComputerDisplay,
+        FileEntry,
+        ProcessInfo,
+        ProcessLogsPage,
+        ProcessStatus,
+        Snapshot,
+    )
 
 __all__ = [
     "DESCRIPTIONS",
@@ -68,6 +84,9 @@ __all__ = [
     "TITLES",
     "AsyncSandboxTools",
     "CheckpointToolResult",
+    "ComputerClickToolResult",
+    "ComputerInputToolResult",
+    "ComputerScreenshotToolResult",
     "DeletePathToolResult",
     "ExposePortToolResult",
     "FatalGuard",
@@ -103,6 +122,10 @@ ToolName = Literal[
     "move_path",
     "delete_path",
     "list_processes",
+    "computer_screenshot",
+    "computer_click",
+    "computer_type",
+    "computer_key",
 ]
 
 
@@ -211,6 +234,28 @@ class ListProcessesToolResult(TypedDict):
     processes: list[ListedProcess]
 
 
+class ComputerScreenshotToolResult(TypedDict):
+    """Result of computer_screenshot: the image as base64 and the display size in pixels."""
+
+    data: str
+    media_type: Literal["image/jpeg", "image/png"]
+    width: int
+    height: int
+
+
+class ComputerClickToolResult(TypedDict):
+    """Result of computer_click: where the pointer ended up."""
+
+    x: int
+    y: int
+
+
+class ComputerInputToolResult(TypedDict):
+    """Result of computer_type and computer_key."""
+
+    ok: Literal[True]
+
+
 ToolResult: TypeAlias = (
     ToolErrorResult
     | RunCommandToolResult
@@ -226,6 +271,9 @@ ToolResult: TypeAlias = (
     | MovePathToolResult
     | DeletePathToolResult
     | ListProcessesToolResult
+    | ComputerScreenshotToolResult
+    | ComputerClickToolResult
+    | ComputerInputToolResult
 )
 
 _R = TypeVar("_R")
@@ -476,6 +524,21 @@ DESCRIPTIONS: Mapping[str, str] = _freeze(
             "and exit_code once exited. Use it to find a process_id you no longer have. "
             "An exited process is listed for about 10 minutes."
         ),
+        "computer_screenshot": (
+            "Take a screenshot of the sandbox desktop and return it as an image, with the display size. "
+            "Click coordinates are pixels in this image, so take one before clicking and again to check the result."
+        ),
+        "computer_click": (
+            "Click at a point on the sandbox desktop, in screenshot pixels. "
+            "Take a screenshot first to find the target."
+        ),
+        "computer_type": (
+            "Type text on the sandbox desktop into whatever has keyboard focus. "
+            "Click the field first; a screenshot shows where focus is."
+        ),
+        "computer_key": (
+            "Press a key or key combination on the sandbox desktop, such as enter, tab, escape, ctrl+a or ctrl+l."
+        ),
     }
 )
 
@@ -494,6 +557,10 @@ TITLES: Mapping[str, str] = _freeze(
         "move_path": "Move or rename a path",
         "delete_path": "Delete a file or directory",
         "list_processes": "List processes",
+        "computer_screenshot": "Take a screenshot",
+        "computer_click": "Click on the desktop",
+        "computer_type": "Type text",
+        "computer_key": "Press a key",
     }
 )
 
@@ -639,8 +706,66 @@ PARAMETERS: Mapping[str, Mapping[str, Any]] = _freeze(
             ["path"],
         ),
         "list_processes": _schema({}, []),
+        "computer_screenshot": _schema(
+            {
+                "format": {
+                    "type": "string",
+                    "description": "Image format. jpeg is smaller; png is exact.",
+                    "enum": ["jpeg", "png"],
+                    "default": "jpeg",
+                },
+                "quality": {
+                    "type": "integer",
+                    "description": "JPEG quality, 1 to 100.",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 80,
+                },
+            },
+            [],
+        ),
+        "computer_click": _schema(
+            {
+                "x": {
+                    "type": "integer",
+                    "description": "Horizontal position in pixels from the left edge.",
+                    "minimum": 0,
+                },
+                "y": {
+                    "type": "integer",
+                    "description": "Vertical position in pixels from the top edge.",
+                    "minimum": 0,
+                },
+                "button": {
+                    "type": "string",
+                    "description": "Mouse button.",
+                    "enum": ["left", "right", "middle"],
+                    "default": "left",
+                },
+                "double": {"type": "boolean", "description": "Double-click.", "default": False},
+            },
+            ["x", "y"],
+        ),
+        "computer_type": _schema(
+            {"text": {"type": "string", "description": "Text to type."}}, ["text"]
+        ),
+        "computer_key": _schema(
+            {"key": {"type": "string", "description": "Key name or combination joined with +."}},
+            ["key"],
+        ),
     }
 )
+
+_COMPUTER_TOOLS: tuple[ToolName, ...] = (
+    "computer_screenshot",
+    "computer_click",
+    "computer_type",
+    "computer_key",
+)
+_DEFAULT_JPEG_QUALITY = 80
+_DESKTOP_NOT_READY = "the desktop is not ready; try again shortly"
+# 503 reasons for a desktop that is restarting or not up yet, which a retry outlives.
+_DESKTOP_DOWN_REASONS = ("display_unavailable", "desktop_unavailable")
 
 
 def _sleep(seconds: float) -> None:
@@ -709,7 +834,9 @@ def _seconds(value: float) -> str:
     return str(int(value)) if value.is_integer() else repr(value)
 
 
-def _names(allow_preview: bool, allow_rollback: bool, allow_processes: bool) -> list[ToolName]:
+def _names(
+    allow_preview: bool, allow_rollback: bool, allow_processes: bool, computer: bool
+) -> list[ToolName]:
     names: list[ToolName] = [
         "run_command",
         "write_file",
@@ -724,6 +851,8 @@ def _names(allow_preview: bool, allow_rollback: bool, allow_processes: bool) -> 
         names.extend(("checkpoint", "rollback"))
     if allow_processes:
         names.extend(("start_process", "read_process_output", "stop_process", "list_processes"))
+    if computer:
+        names.extend(_COMPUTER_TOOLS)
     return names
 
 
@@ -928,6 +1057,43 @@ def _is_missing_path(e: NotFoundError) -> bool:
     return e.status_code == 404 and e.body is not None and e.body.get("reason_code") == "not_found"
 
 
+def _screenshot_request(format: str | None, quality: object) -> tuple[str, int | None]:
+    image_format = format or "jpeg"
+    if image_format != "jpeg":
+        return image_format, None
+    return image_format, min(max(int(_number(quality, _DEFAULT_JPEG_QUALITY)), 1), 100)
+
+
+def _screenshot_result(
+    data: bytes, image_format: str, display: ComputerDisplay | None
+) -> ComputerScreenshotToolResult | ToolErrorResult:
+    if display is None or display.width is None or display.height is None:
+        return {"error": _DESKTOP_NOT_READY}
+    return {
+        "data": base64.b64encode(data).decode("ascii"),
+        "media_type": "image/png" if image_format == "png" else "image/jpeg",
+        "width": display.width,
+        "height": display.height,
+    }
+
+
+def _screenshot_parts(name: str, result: Mapping[str, Any]) -> tuple[str, str, str] | None:  # pyright: ignore[reportUnusedFunction]
+    """Returns a screenshot's base64 image, media type and the text beside it; None for any other result."""
+    if name != "computer_screenshot" or "data" not in result:
+        return None
+    text = (
+        f"Screenshot of the {result['width']}x{result['height']} display; "
+        "computer_click takes x and y in these pixels."
+    )
+    return result["data"], result["media_type"], text
+
+
+def _desktop_down(e: ServiceUnavailableError) -> ToolErrorResult:
+    if e.reason not in _DESKTOP_DOWN_REASONS:
+        raise e
+    return {"error": _DESKTOP_NOT_READY}
+
+
 def _stat_result(entry: FileEntry) -> StatPathToolResult:
     return {
         "exists": True,
@@ -965,10 +1131,38 @@ class SandboxTools:
         self._allow_preview = allow_preview
         self._allow_rollback = allow_rollback
         self._allow_processes = allow_processes
+        self._computer = False
+
+    @classmethod
+    def create(
+        cls,
+        sandbox: Sandbox,
+        *,
+        allow_preview: bool = False,
+        allow_rollback: bool = False,
+        allow_processes: bool = False,
+    ) -> SandboxTools:
+        """Binds the tools like the constructor and, when the sandbox has a desktop, adds the computer_* tools.
+
+        A check that fails leaves them out. Raises as the constructor does.
+        """
+        tools = cls(
+            sandbox,
+            allow_preview=allow_preview,
+            allow_rollback=allow_rollback,
+            allow_processes=allow_processes,
+        )
+        try:
+            tools._computer = sandbox.computer.is_enabled()
+        except Exception:
+            tools._computer = False
+        return tools
 
     def names(self) -> list[ToolName]:
         """Returns the tools to register with the model, in contract order."""
-        return _names(self._allow_preview, self._allow_rollback, self._allow_processes)
+        return _names(
+            self._allow_preview, self._allow_rollback, self._allow_processes, self._computer
+        )
 
     def specs(self) -> list[ToolSpec[ToolResult]]:
         """Returns a ``ToolSpec`` per enabled tool, in ``names()`` order, for framework adapters."""
@@ -1266,6 +1460,87 @@ class SandboxTools:
 
         return self._recover(list_all)
 
+    def computer_screenshot(
+        self, format: str | None = None, quality: int | None = None
+    ) -> ComputerScreenshotToolResult | ToolErrorResult:
+        """Screenshots the desktop and reports the display size.
+
+        Args:
+            format: jpeg (default) or png.
+            quality: JPEG quality, clamped to 1-100. Default 80.
+        """
+        if not self._computer:
+            return _disabled("computer_screenshot")
+        image_format, jpeg_quality = _screenshot_request(format, quality)
+
+        def shoot() -> ComputerScreenshotToolResult | ToolErrorResult:
+            computer = self._sandbox.computer
+            data = computer.screenshot(cast("ImageFormat", image_format), jpeg_quality)
+            return _screenshot_result(data, image_format, computer.status().display)
+
+        return self._recover_desktop(shoot)
+
+    def computer_click(
+        self, x: int, y: int, button: str | None = None, double: bool | None = None
+    ) -> ComputerClickToolResult | ToolErrorResult:
+        """Clicks at x, y in screenshot pixels and reports where the pointer ended up.
+
+        Args:
+            x: Pixels from the left edge.
+            y: Pixels from the top edge.
+            button: left (default), right or middle.
+            double: Double-click. Only True enables it.
+        """
+        if not self._computer:
+            return _disabled("computer_click")
+
+        def click() -> ComputerClickToolResult:
+            point = self._sandbox.computer.click(
+                x, y, button=cast("Button", button or "left"), double=double is True
+            )
+            return {"x": point.x, "y": point.y}
+
+        return self._recover_desktop(click)
+
+    def computer_type(self, text: str) -> ComputerInputToolResult | ToolErrorResult:
+        """Types text into whatever has keyboard focus.
+
+        Args:
+            text: Text to type.
+        """
+        if not self._computer:
+            return _disabled("computer_type")
+
+        def type_text() -> ComputerInputToolResult:
+            self._sandbox.computer.type(text)
+            return {"ok": True}
+
+        return self._recover_desktop(type_text)
+
+    def computer_key(self, key: str) -> ComputerInputToolResult | ToolErrorResult:
+        """Presses a key or combination such as ctrl+l.
+
+        Args:
+            key: Key name or combination joined with +.
+        """
+        if not self._computer:
+            return _disabled("computer_key")
+
+        def press() -> ComputerInputToolResult:
+            self._sandbox.computer.key(key)
+            return {"ok": True}
+
+        return self._recover_desktop(press)
+
+    def _recover_desktop(self, fn: Callable[[], _R]) -> _R | ToolErrorResult:
+        def run() -> _R | ToolErrorResult:
+            try:
+                return fn()
+            except ServiceUnavailableError as e:
+                return _desktop_down(e)
+
+        return self._recover(run)
+
     def _recover(
         self, fn: Callable[[], _R], timeout_error: str = _TIMEOUT_ERROR
     ) -> _R | ToolErrorResult:
@@ -1296,10 +1571,35 @@ class AsyncSandboxTools:
         self._allow_preview = allow_preview
         self._allow_rollback = allow_rollback
         self._allow_processes = allow_processes
+        self._computer = False
+
+    @classmethod
+    async def create(
+        cls,
+        sandbox: AsyncSandbox,
+        *,
+        allow_preview: bool = False,
+        allow_rollback: bool = False,
+        allow_processes: bool = False,
+    ) -> AsyncSandboxTools:
+        """Binds the tools and adds the computer_* tools on a desktop. See :meth:`SandboxTools.create`."""
+        tools = cls(
+            sandbox,
+            allow_preview=allow_preview,
+            allow_rollback=allow_rollback,
+            allow_processes=allow_processes,
+        )
+        try:
+            tools._computer = await sandbox.computer.is_enabled()
+        except Exception:
+            tools._computer = False
+        return tools
 
     def names(self) -> list[ToolName]:
         """Returns the tools to register with the model, in contract order."""
-        return _names(self._allow_preview, self._allow_rollback, self._allow_processes)
+        return _names(
+            self._allow_preview, self._allow_rollback, self._allow_processes, self._computer
+        )
 
     def specs(self) -> list[ToolSpec[Awaitable[ToolResult]]]:
         """Returns a ``ToolSpec`` per enabled tool whose ``call`` is a coroutine. See :meth:`SandboxTools.specs`."""
@@ -1526,6 +1826,70 @@ class AsyncSandboxTools:
             return {"processes": [_listed(p) for p in await self._sandbox.processes.list()]}
 
         return await self._recover(list_all)
+
+    async def computer_screenshot(
+        self, format: str | None = None, quality: int | None = None
+    ) -> ComputerScreenshotToolResult | ToolErrorResult:
+        """Screenshots the desktop. See :meth:`SandboxTools.computer_screenshot`."""
+        if not self._computer:
+            return _disabled("computer_screenshot")
+        image_format, jpeg_quality = _screenshot_request(format, quality)
+
+        async def shoot() -> ComputerScreenshotToolResult | ToolErrorResult:
+            computer = self._sandbox.computer
+            data, status = await asyncio.gather(
+                computer.screenshot(cast("ImageFormat", image_format), jpeg_quality),
+                computer.status(),
+            )
+            return _screenshot_result(data, image_format, status.display)
+
+        return await self._recover_desktop(shoot)
+
+    async def computer_click(
+        self, x: int, y: int, button: str | None = None, double: bool | None = None
+    ) -> ComputerClickToolResult | ToolErrorResult:
+        """Clicks at x, y. See :meth:`SandboxTools.computer_click`."""
+        if not self._computer:
+            return _disabled("computer_click")
+
+        async def click() -> ComputerClickToolResult:
+            point = await self._sandbox.computer.click(
+                x, y, button=cast("Button", button or "left"), double=double is True
+            )
+            return {"x": point.x, "y": point.y}
+
+        return await self._recover_desktop(click)
+
+    async def computer_type(self, text: str) -> ComputerInputToolResult | ToolErrorResult:
+        """Types text. See :meth:`SandboxTools.computer_type`."""
+        if not self._computer:
+            return _disabled("computer_type")
+
+        async def type_text() -> ComputerInputToolResult:
+            await self._sandbox.computer.type(text)
+            return {"ok": True}
+
+        return await self._recover_desktop(type_text)
+
+    async def computer_key(self, key: str) -> ComputerInputToolResult | ToolErrorResult:
+        """Presses a key. See :meth:`SandboxTools.computer_key`."""
+        if not self._computer:
+            return _disabled("computer_key")
+
+        async def press() -> ComputerInputToolResult:
+            await self._sandbox.computer.key(key)
+            return {"ok": True}
+
+        return await self._recover_desktop(press)
+
+    async def _recover_desktop(self, fn: Callable[[], Awaitable[_R]]) -> _R | ToolErrorResult:
+        async def run() -> _R | ToolErrorResult:
+            try:
+                return await fn()
+            except ServiceUnavailableError as e:
+                return _desktop_down(e)
+
+        return await self._recover(run)
 
     async def _recover(
         self, fn: Callable[[], Awaitable[_R]], timeout_error: str = _TIMEOUT_ERROR

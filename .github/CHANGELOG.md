@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Computer use: `sandbox.computer` takes screenshots and drives the mouse and keyboard of a sandbox created with `desktop={"enabled": True}` (`status`, `screenshot`, `move`, `click`, `drag`, `scroll`, `type`, `key`, `batch`). It raises `ComputerUseNotEnabledError` on a sandbox without a desktop. Sync and async.
+- `desktop` on `CreateSandboxParams`, and `desktop` on a sandbox's data.
+- `sandbox.computer.is_enabled()` reports whether the sandbox has a desktop without raising, and `move`, `click`, `drag` and `scroll` return the pointer position as `ComputerPoint`.
+- Agent tools: `computer_screenshot`, `computer_click`, `computer_type` and `computer_key` let a model see and drive the desktop. `SandboxTools.create(sandbox)` and `await AsyncSandboxTools.create(sandbox)` add them when the sandbox has one. The Claude Agent SDK, OpenAI Agents and LangChain adapters return the screenshot to the model as an image. Descriptions and schemas match the JS SDK.
+
 ## [0.9.0] - 2026-11-10
 
 ### Breaking changes

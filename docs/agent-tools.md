@@ -41,6 +41,7 @@ result = tools.call(tool_call.name, json.loads(tool_call.arguments))
 | `expose_port` | `allow_preview=True` |
 | `checkpoint`, `rollback` | `allow_rollback=True` |
 | `start_process`, `read_process_output`, `stop_process`, `list_processes` | `allow_processes=True` |
+| `computer_screenshot`, `computer_click`, `computer_type`, `computer_key` | Built with `SandboxTools.create()` on a sandbox with a desktop |
 
 Every tool returns a JSON-serializable dict for the model to read. Mistakes the model can
 fix, such as a missing file, a bad argument or a disabled tool, come back as
@@ -52,6 +53,28 @@ next tool call can fix them; see
 for each tool.
 
 `AsyncSandboxTools` works the same way with an `AsyncSandbox`: `await tools.call(name, args)`.
+
+### Computer use
+
+On a sandbox created with `desktop={"enabled": True}`, the model can also see and drive the
+desktop with `computer_screenshot`, `computer_click`, `computer_type` and `computer_key` (see
+[Computer use](./sandboxes.md#computer-use)). Build the tools with `create()`, which asks the
+sandbox whether it has a desktop. If it has none, or the check fails, the four tools are left
+out. The constructor never checks, so it never offers them.
+
+```python
+tools = SandboxTools.create(sandbox, allow_processes=True)
+tools = await AsyncSandboxTools.create(async_sandbox)  # async
+```
+
+`computer_screenshot` takes a JPEG at quality 80 unless asked otherwise and returns
+`{"data": <base64>, "media_type": ..., "width": ..., "height": ...}`. The adapters hand the
+model the image itself, with the text "Screenshot of the WxH display; computer_click takes x
+and y in these pixels." beside it. In your own loop, send `data` to the model as an image
+content block rather than as text. `computer_click` returns where the pointer ended up
+(`{"x": ..., "y": ...}`), and `computer_type` and `computer_key` return `{"ok": true}`.
+A desktop that is restarting returns `{"error": "the desktop is not ready; try again shortly"}`,
+and a sandbox that turns out to have no desktop returns `ComputerUseNotEnabledError`'s message.
 
 See [`agent_tools_loop.py`](../examples/agent_patterns/agent_tools_loop.py) · [reference](./api-reference.md#sandboxtools-and-asyncsandboxtools)
 
@@ -107,7 +130,15 @@ result = agent.invoke({"messages": [{"role": "user", "content": task}]})
 ```
 
 The adapters take the sync `SandboxTools` and run its calls off the event loop where the
-framework is async.
+framework is async. Each returns `computer_screenshot` as the framework's image result: an
+MCP image block for the Claude Agent SDK, `ToolOutputImage` with a data URL for the OpenAI
+Agents SDK, and a standard `image` content block in the `ToolMessage` for LangChain. Some
+models drop a tool result's image and keep only its text:
+
+- With the OpenAI Agents SDK, Responses API models get the image, but `OpenAIChatCompletionsModel` keeps only the text.
+- With LangChain, the model sees the image only if its chat model integration accepts images in tool messages.
+
+For those models, take screenshots in your own code and send them as user messages.
 
 See [`agent_patterns/`](../examples/agent_patterns/README.md) · [reference](./api-reference.md#framework-adapters)
 

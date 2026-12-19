@@ -15,7 +15,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from neevai.agent_tools import SandboxTools, ToolResult, ToolSpec
+from neevai.agent_tools import SandboxTools, ToolResult, ToolSpec, _screenshot_parts
 
 try:
     from langchain_core.tools import StructuredTool
@@ -41,8 +41,17 @@ def to_langchain(tools: SandboxTools) -> list[StructuredTool]:
     ]
 
 
-def _runner(spec: ToolSpec[ToolResult]) -> Callable[..., str]:
-    def run(**args: Any) -> str:
-        return json.dumps(spec.call(args))
+def _runner(spec: ToolSpec[ToolResult]) -> Callable[..., str | list[dict[str, str]]]:
+    def run(**args: Any) -> str | list[dict[str, str]]:
+        result = spec.call(args)
+        image = _screenshot_parts(spec.name, result)
+        if image is None:
+            return json.dumps(result)
+        data, media_type, text = image
+        # Standard content blocks, which the ToolMessage carries to the model as an image.
+        return [
+            {"type": "image", "base64": data, "mime_type": media_type},
+            {"type": "text", "text": text},
+        ]
 
     return run
