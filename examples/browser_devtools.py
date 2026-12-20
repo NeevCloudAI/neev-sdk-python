@@ -26,6 +26,7 @@ def main() -> None:
             # Headless: no window on the desktop is needed.
             sandbox.processes.start("chromium", ["--headless=new", "about:blank"])
 
+            print("devtools:", sandbox.browser.cdp_url().url)
             with sync_playwright() as p:
                 # Waits up to start_timeout (15 s) for the browser to start listening.
                 browser = sandbox.browser.connect_playwright(p.chromium)

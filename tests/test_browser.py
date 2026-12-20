@@ -20,10 +20,7 @@ from neevai.types import BrowserCDPEndpoint
 from tests.test_sandbox import _mark_ready
 
 CONNECT_URL = "https://sbx.example.com"
-VERSION = {
-    "Browser": "Chrome/140.0",
-    "webSocketDebuggerUrl": "wss://sbx.example.com/v1/browser/cdp",
-}
+VERSION = {"Browser": "Chrome/140.0", "Protocol-Version": "1.3"}
 NOT_RUNNING_MESSAGE = (
     "no browser is listening for DevTools in this sandbox: start a Chromium-based browser "
     "with --remote-debugging-port=9222, its own --user-data-dir and --no-sandbox, "
@@ -95,7 +92,7 @@ def async_conn(handle: Any = running) -> AsyncSandboxConnection:
 
 
 EXPECTED = BrowserCDPEndpoint(
-    url="https://sbx.example.com/v1/browser/cdp",
+    url="wss://sbx.example.com/v1/browser/cdp",
     headers={"Authorization": "Bearer k", "X-Sandbox-Id": "sb-1"},
 )
 
@@ -114,7 +111,26 @@ class AsyncFakeChromium(FakeChromium):
         return super().connect_over_cdp(endpoint_url, **kwargs)
 
 
-def test_cdp_url_is_the_https_route_with_the_runtime_auth_headers():
+@pytest.mark.parametrize(
+    "connect_url,url",
+    [
+        ("https://sbx.example.com", "wss://sbx.example.com/v1/browser/cdp"),
+        ("https://sbx.example.com/", "wss://sbx.example.com/v1/browser/cdp"),
+        ("http://127.0.0.1:8080", "ws://127.0.0.1:8080/v1/browser/cdp"),
+    ],
+)
+def test_cdp_url_is_the_websocket_route(connect_url: str, url: str):
+    client = httpx.Client(transport=httpx.MockTransport(running))
+    conn = SandboxConnection(connect_url, "k", 5000, client=client)
+    assert conn.browser.cdp_url() == BrowserCDPEndpoint(
+        url=url, headers={"Authorization": "Bearer k"}
+    )
+    aclient = httpx.AsyncClient(transport=httpx.MockTransport(running))
+    aconn = AsyncSandboxConnection(connect_url, "k", 5000, client=aclient)
+    assert aconn.browser.cdp_url().url == url
+
+
+def test_cdp_url_carries_the_runtime_auth_headers():
     endpoint = sync_conn().browser.cdp_url()
     assert endpoint == EXPECTED
     endpoint.headers["Authorization"] = "changed"
@@ -142,6 +158,7 @@ def test_connect_playwright_passes_the_url_and_headers():
     chromium = FakeChromium()
     assert sync_conn().browser.connect_playwright(chromium, timeout=5000) == "browser"
     assert chromium.calls == [(EXPECTED.url, {"headers": EXPECTED.headers, "timeout": 5000})]
+    assert chromium.calls[0][0] == "wss://sbx.example.com/v1/browser/cdp"
 
 
 def test_callers_headers_are_sent_and_auth_wins():
@@ -260,7 +277,7 @@ def test_sandbox_handle_exposes_the_browser(mock_transport: httpx.Client):
     client = NeevAI(api_key="test", org_id="org1", project_id="proj1", client=mock_transport)
     sb = client.sandboxes.create({"name": "s1", "sandbox_template_id": "sb-ubuntu-26-04-dev"})
     _mark_ready(sb, connect_url="https://sbx.example.com")
-    assert sb.browser.cdp_url().url == "https://sbx.example.com/v1/browser/cdp"
+    assert sb.browser.cdp_url().url == "wss://sbx.example.com/v1/browser/cdp"
     assert sb.browser is sb._connection().browser
     client.close()
 
@@ -274,7 +291,7 @@ async def test_async_sandbox_handle_exposes_the_browser(async_mock_transport: ht
     sb = await client.sandboxes.create({"sandbox_template_id": "sb-x"})
     _FAKE_DB["sandboxes"][sb.id].update(phase="Ready", connect_url="https://sbx.example.com")
     await sb.refresh()
-    assert sb.browser.cdp_url().url == "https://sbx.example.com/v1/browser/cdp"
+    assert sb.browser.cdp_url().url == "wss://sbx.example.com/v1/browser/cdp"
     await client.aclose()
 
 

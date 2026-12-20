@@ -357,7 +357,7 @@ Chromium-based browser started with `--remote-debugging-port=9222`, its own
 
 | Method | Returns | Summary |
 | ------ | ------- | ------- |
-| `cdp_url()` | `BrowserCDPEndpoint` | The `https` DevTools `url` and the `headers` to send; pass both to the client unchanged. |
+| `cdp_url()` | `BrowserCDPEndpoint` | The DevTools WebSocket `url` (`wss://`) and the `headers` to send; pass both to the client unchanged. |
 | `connect_playwright(chromium, *, start_timeout=15.0, **kwargs)` | Playwright `Browser` | Waits up to `start_timeout` seconds for the browser to listen (asking about every 0.5 s; 0 asks once), then calls `chromium.connect_over_cdp(url, headers=..., **kwargs)`. Your `headers` are sent too; the sandbox's auth headers win. |
 | `version()` | `dict` | The browser's DevTools version, such as `Browser`. |
 

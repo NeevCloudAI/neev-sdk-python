@@ -304,8 +304,8 @@ chromium --headless=new --remote-debugging-port=9222 \
 
 Use your image's browser binary in place of `chromium` (for example `google-chrome`).
 
-`cdp_url()` returns the `url` and `headers` for any other client. Pass the `https` URL as
-it is; the client finds the WebSocket itself.
+`cdp_url()` returns the DevTools WebSocket `url` (`wss://…/v1/browser/cdp`) and the
+`headers` to send, for any other client. Pass both as they are.
 
 `connect_playwright()` asks for the browser about every 0.5 s until it listens, for up to
 `start_timeout` seconds (15 by default; 0 asks once). After that it raises

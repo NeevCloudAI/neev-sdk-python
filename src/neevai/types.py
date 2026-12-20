@@ -595,7 +595,7 @@ class ComputerWindows(BaseModel):
 
 
 class BrowserCDPEndpoint(BaseModel):
-    """Where a DevTools client connects to the sandbox's browser: ``url`` and the ``headers`` it must send."""
+    """Where a DevTools client connects to the sandbox's browser: the WebSocket ``url`` and the ``headers`` it must send."""
 
     url: str
     headers: dict[str, str]

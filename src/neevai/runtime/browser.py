@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -31,7 +32,8 @@ def _now() -> float:
 
 
 def _endpoint(connect_url: str, headers: dict[str, str]) -> BrowserCDPEndpoint:
-    return BrowserCDPEndpoint(url=connect_url + _CDP_PATH, headers=dict(headers))
+    ws_base = re.sub(r"^http", "ws", connect_url.rstrip("/"))
+    return BrowserCDPEndpoint(url=ws_base + _CDP_PATH, headers=dict(headers))
 
 
 def _not_running(err: PreconditionFailedError) -> Exception:
@@ -65,10 +67,10 @@ class SandboxBrowser:
         self._conn = connection
 
     def cdp_url(self) -> BrowserCDPEndpoint:
-        """Returns the https DevTools URL and the headers to send with it.
+        """Returns the DevTools WebSocket URL (``wss://``) and the headers to send with it.
 
         Pass both to a CDP client as they are, such as Playwright's
-        ``chromium.connect_over_cdp(e.url, headers=e.headers)``; it finds the WebSocket itself.
+        ``chromium.connect_over_cdp(e.url, headers=e.headers)``.
         """
         transport = self._conn._transport
         return _endpoint(transport.connect_url, transport._auth_headers())
@@ -120,7 +122,7 @@ class AsyncSandboxBrowser:
         self._conn = connection
 
     def cdp_url(self) -> BrowserCDPEndpoint:
-        """Returns the DevTools URL and headers. See :meth:`SandboxBrowser.cdp_url`."""
+        """Returns the DevTools WebSocket URL and headers. See :meth:`SandboxBrowser.cdp_url`."""
         transport = self._conn._transport
         return _endpoint(transport.connect_url, transport._auth_headers())
 
