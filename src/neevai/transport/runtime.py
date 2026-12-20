@@ -66,8 +66,9 @@ class RuntimeTransport:
         body: Any | None = None,
         read_timeout_ms: int | None = None,
         timeout_s: float | None = None,
+        ok_statuses: tuple[int, ...] = (),
     ) -> httpx.Response:
-        """Sends a request to the sandbox runtime without retries."""
+        """Sends a request to the sandbox runtime without retries; ``ok_statuses`` are returned, not raised."""
         url = f"{self.connect_url}/{path.lstrip('/')}"
 
         req_headers = self._auth_headers()
@@ -101,7 +102,7 @@ class RuntimeTransport:
 
             raise APIConnectionError("Failed to reach the sandbox runtime") from e
 
-        if not response.is_success:
+        if not response.is_success and response.status_code not in ok_statuses:
             raise self._runtime_error(response)
 
         return response
@@ -222,8 +223,9 @@ class AsyncRuntimeTransport:
         body: Any | None = None,
         read_timeout_ms: int | None = None,
         timeout_s: float | None = None,
+        ok_statuses: tuple[int, ...] = (),
     ) -> httpx.Response:
-        """Sends an async request to the sandbox runtime without retries."""
+        """Sends an async request to the sandbox runtime without retries. See ``RuntimeTransport.request``."""
         url = f"{self.connect_url}/{path.lstrip('/')}"
 
         req_headers = self._auth_headers()
@@ -257,7 +259,7 @@ class AsyncRuntimeTransport:
 
             raise APIConnectionError("Failed to reach the sandbox runtime") from e
 
-        if not response.is_success:
+        if not response.is_success and response.status_code not in ok_statuses:
             raise self._runtime_error(response)
 
         return response

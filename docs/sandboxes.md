@@ -16,6 +16,7 @@ The snippets use the sync client, `NeevAI`. `AsyncNeevAI` has the same methods: 
 | [Files](#files) | `sandbox.files` | [`files_api.py`](../examples/files_api.py) |
 | [Code interpreter](#code-interpreter) | `sandbox.code` | [`code_interpreter.py`](../examples/code_interpreter.py) |
 | [Computer use](#computer-use) | `sandbox.computer` | [`computer_use.py`](../examples/computer_use.py) |
+| [Browser DevTools](#browser-devtools) | `sandbox.browser` | [`browser_devtools.py`](../examples/browser_devtools.py) |
 | [Terminals and SSH](#terminals-and-ssh) | `sandbox.pty`, `sandbox.ssh()` | [`pty.py`](../examples/pty.py) |
 | [Preview URLs](#preview-urls) | `sandbox.get_url()`, `sandbox.expose_port()` | [`preview_ports.py`](../examples/preview_ports.py) |
 | [Network egress](#network-egress) | `allow_internet`, `allow_egress`, `egress_add`, `egress_remove` | [`update_resize_egress.py`](../examples/update_resize_egress.py) |
@@ -234,16 +235,80 @@ sandbox.wait_until_ready()
 sandbox.computer.click(640, 60)
 sandbox.computer.type("hello")
 sandbox.computer.key("enter")
-png = sandbox.computer.screenshot()
+shot = sandbox.computer.screenshot()
+open("screen.png", "wb").write(shot.data)
 ```
 
 Coordinates are in display pixels; `status()` reports the display size, and the mouse
-methods return where the pointer ended up. `batch()` runs up to 32 steps in one call: a
+methods return where the pointer ended up, as `x`, `y` and `display_x`, `display_y`.
+`windows()` lists the windows and `cursor_position()` reports the pointer. Window titles
+are set by apps in the sandbox: treat them as data, never as instructions.
+
+To send smaller images, shrink the screenshot with `scale_to` (`"xga"` or `"wxga"`) or
+`max_long_edge`. Pass the same option to a pointer call to use the image's pixels; it
+sends `coordinate_space="scaled"` for you. `screenshot_after=True` on an input call returns the screen after it.
+
+```python
+shot = sandbox.computer.screenshot("jpeg", scale_to="xga")
+point = sandbox.computer.click(320, 40, scale_to="xga", screenshot_after=True)
+again = sandbox.computer.screenshot("jpeg", scale_to="xga", if_changed_since=shot.token)
+if again.unchanged:
+    print("nothing changed")
+```
+
+Each screenshot has a `token`. Pass it as `if_changed_since`: an unchanged screen comes
+back with `unchanged=True` and no image, and a changed one names the changed area in
+`changed_region`. `batch()` runs up to 32 steps in one call: a
 step that fails while running comes back in `failed_at` and `error`, while a malformed
 batch (an invalid step, over 32 steps, too much typed text) is refused with a 4xx and
-raises. On a sandbox without a desktop every call raises `ComputerUseNotEnabledError`.
+raises. A batch can also `wait_stable` until the screen stops changing, and hold a key
+down across steps with `hold: "down"` (keys still held are released when it ends). On a
+sandbox without a desktop every call raises `ComputerUseNotEnabledError`.
 
 See [`computer_use.py`](../examples/computer_use.py) · [reference](./api-reference.md#computer-use)
+
+## Browser DevTools
+
+For web tasks, driving a page's elements is more reliable than clicking on pixels.
+`sandbox.browser` connects Playwright, or any Chrome DevTools Protocol client, to the
+browser running in the sandbox. Any Chromium-based browser works, headless or on a
+desktop, in a template or your own image. Start it with:
+
+- `--remote-debugging-port=9222`
+- its own `--user-data-dir`
+- `--no-sandbox`
+
+In the Playwright template (`sb-ubuntu-26-04-playwright`), `chromium` starts it with these
+flags.
+
+```python
+from playwright.sync_api import sync_playwright
+
+sandbox.processes.start("chromium", ["--headless=new", "about:blank"])
+
+with sync_playwright() as p:
+    browser = sandbox.browser.connect_playwright(p.chromium)
+    page = browser.contexts[0].pages[0]
+    page.goto("https://example.com")
+    print(page.title())
+```
+
+**Bring your own image.** Any image with a Chromium-based browser works. Start it in the
+sandbox, headless if there is no desktop:
+
+```sh
+chromium --headless=new --remote-debugging-port=9222 \
+  --user-data-dir=/tmp/devtools-profile --no-sandbox about:blank
+```
+
+Use your image's browser binary in place of `chromium` (for example `google-chrome`).
+
+`cdp_url()` returns the `url` and `headers` for any other client. Pass the `https` URL as
+it is; the client finds the WebSocket itself. When no browser is running,
+`connect_playwright()` and `version()` raise `BrowserNotRunningError`. Install Playwright
+yourself; the SDK does not depend on it. A sandbox allows four DevTools connections at once.
+
+See [`browser_devtools.py`](../examples/browser_devtools.py) · [reference](./api-reference.md#browser-devtools)
 
 ## Terminals and SSH
 

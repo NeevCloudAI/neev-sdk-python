@@ -41,7 +41,7 @@ result = tools.call(tool_call.name, json.loads(tool_call.arguments))
 | `expose_port` | `allow_preview=True` |
 | `checkpoint`, `rollback` | `allow_rollback=True` |
 | `start_process`, `read_process_output`, `stop_process`, `list_processes` | `allow_processes=True` |
-| `computer_screenshot`, `computer_click`, `computer_type`, `computer_key` | Built with `SandboxTools.create()` on a sandbox with a desktop |
+| `computer_screenshot`, `computer_click`, `computer_type`, `computer_key`, `computer_cursor_position`, `computer_windows` | Built with `SandboxTools.create()` on a sandbox with a desktop |
 
 Every tool returns a JSON-serializable dict for the model to read. Mistakes the model can
 fix, such as a missing file, a bad argument or a disabled tool, come back as
@@ -57,9 +57,10 @@ for each tool.
 ### Computer use
 
 On a sandbox created with `desktop={"enabled": True}`, the model can also see and drive the
-desktop with `computer_screenshot`, `computer_click`, `computer_type` and `computer_key` (see
+desktop with `computer_screenshot`, `computer_click`, `computer_type`, `computer_key`,
+`computer_cursor_position` and `computer_windows` (see
 [Computer use](./sandboxes.md#computer-use)). Build the tools with `create()`, which asks the
-sandbox whether it has a desktop. If it has none, or the check fails, the four tools are left
+sandbox whether it has a desktop. If it has none, or the check fails, these tools are left
 out. The constructor never checks, so it never offers them.
 
 ```python
@@ -68,11 +69,22 @@ tools = await AsyncSandboxTools.create(async_sandbox)  # async
 ```
 
 `computer_screenshot` takes a JPEG at quality 80 unless asked otherwise and returns
-`{"data": <base64>, "media_type": ..., "width": ..., "height": ...}`. The adapters hand the
-model the image itself, with the text "Screenshot of the WxH display; computer_click takes x
-and y in these pixels." beside it. In your own loop, send `data` to the model as an image
-content block rather than as text. `computer_click` returns where the pointer ended up
-(`{"x": ..., "y": ...}`), and `computer_type` and `computer_key` return `{"ok": true}`.
+`{"data": <base64>, "media_type": ..., "width": ..., "height": ..., "token": ..., "text": ...}`,
+where `width` and `height` are the image's. `text` is what the model reads beside the image:
+its size, and the token to pass as `if_changed_since` next time. When nothing changed since
+that token there is no image, only `unchanged` and `text`. A zoomed `region` or a
+`changed_region_only` crop says not to click on its pixels. The adapters hand the model
+the image itself with `text` beside it. In your own loop, send `data` to the model as an
+image content block rather than as text.
+
+`computer_click` returns where the pointer ended up (`x`, `y` in screenshot pixels and
+`display_x`, `display_y`), and `computer_type` and `computer_key` return `{"ok": true}`.
+With `screenshot_after`, each also returns the screen after it as `screenshot`, a JPEG
+unless `format` says otherwise. The adapters send it as an image, then its size text, then
+the rest of the result as JSON. A screenshot taken
+with `scale_to` or `max_long_edge` needs the same value on `computer_click`.
+`computer_cursor_position` reports the pointer, and `computer_windows` lists the windows,
+whose titles are set by apps in the sandbox.
 A desktop that is restarting returns `{"error": "the desktop is not ready; try again shortly"}`,
 and a sandbox that turns out to have no desktop returns `ComputerUseNotEnabledError`'s message.
 
@@ -130,7 +142,7 @@ result = agent.invoke({"messages": [{"role": "user", "content": task}]})
 ```
 
 The adapters take the sync `SandboxTools` and run its calls off the event loop where the
-framework is async. Each returns `computer_screenshot` as the framework's image result: an
+framework is async. Each returns a screenshot as the framework's image result: an
 MCP image block for the Claude Agent SDK, `ToolOutputImage` with a data URL for the OpenAI
 Agents SDK, and a standard `image` content block in the `ToolMessage` for LangChain. Some
 models drop a tool result's image and keep only its text:
