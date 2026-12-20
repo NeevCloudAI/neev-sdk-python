@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol
+import asyncio
+import time
+from typing import TYPE_CHECKING, Any
 
 from neevai.errors import BrowserNotRunningError, PreconditionFailedError
 from neevai.types import BrowserCDPEndpoint
@@ -12,10 +14,20 @@ if TYPE_CHECKING:
 
 _CDP_PATH = "/v1/browser/cdp"
 _NOT_RUNNING_REASON = "browser_not_running"
+_RETRY_EVERY_S = 0.5
+_DEFAULT_START_TIMEOUT_S = 15.0
 
 
-class _Chromium(Protocol):
-    def connect_over_cdp(self, endpoint_url: str, **kwargs: Any) -> Any: ...
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+async def _async_sleep(seconds: float) -> None:
+    await asyncio.sleep(seconds)
+
+
+def _now() -> float:
+    return time.monotonic()
 
 
 def _endpoint(connect_url: str, headers: dict[str, str]) -> BrowserCDPEndpoint:
@@ -24,6 +36,20 @@ def _endpoint(connect_url: str, headers: dict[str, str]) -> BrowserCDPEndpoint:
 
 def _not_running(err: PreconditionFailedError) -> Exception:
     return BrowserNotRunningError() if err.reason == _NOT_RUNNING_REASON else err
+
+
+def _cdp_kwargs(endpoint: BrowserCDPEndpoint, kwargs: dict[str, Any]) -> dict[str, Any]:
+    extra: dict[str, str] = kwargs.pop("headers", None) or {}
+    # Header names are case-insensitive, so the sandbox's auth headers replace any spelling.
+    ours = {name.lower() for name in endpoint.headers}
+    kept = {k: v for k, v in extra.items() if k.lower() not in ours}
+    return {**kwargs, "headers": {**kept, **endpoint.headers}}
+
+
+def _retry_in(deadline: float) -> float | None:
+    """Returns how long to wait before asking again, or None once the deadline has passed."""
+    left = deadline - _now()
+    return min(_RETRY_EVERY_S, left) if left > 0 else None
 
 
 class SandboxBrowser:
@@ -60,18 +86,31 @@ class SandboxBrowser:
         data: dict[str, Any] = response.json()
         return data
 
-    def connect_playwright(self, chromium: _Chromium, **kwargs: Any) -> Any:
+    def connect_playwright(
+        self, chromium: Any, *, start_timeout: float = _DEFAULT_START_TIMEOUT_S, **kwargs: Any
+    ) -> Any:
         """Connects Playwright's sync ``chromium`` to the sandbox's browser and returns the ``Browser``.
 
-        ``kwargs`` go to ``connect_over_cdp``. The SDK does not depend on Playwright;
-        install it yourself.
+        A browser started just before may not listen yet, so this asks again about every
+        0.5 s for up to ``start_timeout`` seconds; 0 asks once. ``kwargs`` go to
+        ``connect_over_cdp``, and ``headers`` there are sent along with the sandbox's own.
+        The SDK does not depend on Playwright; install it yourself.
 
         Raises:
-            BrowserNotRunningError: No browser in the sandbox is open to DevTools.
+            BrowserNotRunningError: No browser listened for DevTools within ``start_timeout``.
         """
-        self.version()
+        deadline = _now() + start_timeout
+        while True:
+            try:
+                self.version()
+                break
+            except BrowserNotRunningError:
+                wait = _retry_in(deadline)
+                if wait is None:
+                    raise
+                _sleep(wait)
         endpoint = self.cdp_url()
-        return chromium.connect_over_cdp(endpoint.url, headers=endpoint.headers, **kwargs)
+        return chromium.connect_over_cdp(endpoint.url, **_cdp_kwargs(endpoint, kwargs))
 
 
 class AsyncSandboxBrowser:
@@ -96,8 +135,19 @@ class AsyncSandboxBrowser:
         data: dict[str, Any] = response.json()
         return data
 
-    async def connect_playwright(self, chromium: _Chromium, **kwargs: Any) -> Any:
+    async def connect_playwright(
+        self, chromium: Any, *, start_timeout: float = _DEFAULT_START_TIMEOUT_S, **kwargs: Any
+    ) -> Any:
         """Connects Playwright's async ``chromium`` and returns the ``Browser``. See :meth:`SandboxBrowser.connect_playwright`."""
-        await self.version()
+        deadline = _now() + start_timeout
+        while True:
+            try:
+                await self.version()
+                break
+            except BrowserNotRunningError:
+                wait = _retry_in(deadline)
+                if wait is None:
+                    raise
+                await _async_sleep(wait)
         endpoint = self.cdp_url()
-        return await chromium.connect_over_cdp(endpoint.url, headers=endpoint.headers, **kwargs)
+        return await chromium.connect_over_cdp(endpoint.url, **_cdp_kwargs(endpoint, kwargs))
