@@ -17,7 +17,7 @@ import copy
 import json
 from typing import Any
 
-from neevai.agent_tools import SandboxTools, ToolResult, ToolSpec, _screenshot_parts
+from neevai.agent_tools import SandboxTools, ToolResult, ToolSpec, _model_content
 
 try:
     from agents import FunctionTool, ToolOutputImage, ToolOutputText
@@ -45,13 +45,14 @@ def _function_tool(spec: ToolSpec[ToolResult]) -> FunctionTool:
             return json.dumps({"error": f"invalid arguments for {spec.name}: not JSON"})
         # The sandbox client is synchronous; keep it off the event loop.
         result = await asyncio.to_thread(spec.call, args)
-        image = _screenshot_parts(spec.name, result)
-        if image is None:
+        parts = _model_content(spec.name, result)
+        if parts is None:
             return json.dumps(result)
-        data, media_type, text = image
         return [
-            ToolOutputImage(image_url=f"data:{media_type};base64,{data}"),
-            ToolOutputText(text=text),
+            ToolOutputImage(image_url=f"data:{p['media_type']};base64,{p['data']}")
+            if p["type"] == "image"
+            else ToolOutputText(text=p["text"])
+            for p in parts
         ]
 
     return FunctionTool(

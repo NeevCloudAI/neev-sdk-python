@@ -291,6 +291,8 @@ ALL_TOOLS = [
     "computer_click",
     "computer_type",
     "computer_key",
+    "computer_cursor_position",
+    "computer_windows",
 ]
 
 SAFE_TOOLS = ["run_command", "write_file", "read_file", "stat_path", "move_path", "delete_path"]
@@ -345,6 +347,11 @@ def test_public_names():
             "ComputerScreenshotToolResult",
             "ComputerClickToolResult",
             "ComputerInputToolResult",
+            "ComputerCursorPositionToolResult",
+            "ComputerWindowsToolResult",
+            "ComputerWindowInfo",
+            "ComputerImage",
+            "ComputerChangedRegion",
         ]
     )
     assert not hasattr(agent_tools, "truncate")
@@ -385,7 +392,7 @@ def test_every_parameter_schema_is_closed_and_described():
     for name, schema in PARAMETERS.items():
         assert schema["type"] == "object", name
         assert schema["additionalProperties"] is False, name
-        assert set(schema["required"]) <= set(schema["properties"]), name
+        assert set(schema.get("required", ())) <= set(schema["properties"]), name
         for prop in schema["properties"].values():
             assert prop["description"], name
 
@@ -397,7 +404,7 @@ def test_schemas_match_the_method_signatures():
         params = inspect.signature(getattr(tools, name)).parameters
         assert list(params) == list(schema["properties"]), name
         required = [p for p, v in params.items() if v.default is inspect.Parameter.empty]
-        assert required == list(schema["required"]), name
+        assert required == list(schema.get("required", ())), name
 
 
 LIST_MUTATIONS = [
@@ -433,7 +440,7 @@ def test_descriptions_and_parameters_are_read_only(mutate: Any):
     for mapping in (DESCRIPTIONS, PARAMETERS, TITLES, run_command, run_command["properties"]):
         with pytest.raises(TypeError, match="read-only"):
             mutate(mapping)
-    assert len(DESCRIPTIONS) == 17 and len(PARAMETERS) == 17 and len(TITLES) == 17
+    assert len(DESCRIPTIONS) == 19 and len(PARAMETERS) == 19 and len(TITLES) == 19
     assert type(run_command["required"]) is not list and isinstance(run_command["required"], list)
     for mutate_list in LIST_MUTATIONS:
         with pytest.raises(TypeError, match="read-only"):

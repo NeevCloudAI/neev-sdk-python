@@ -23,7 +23,7 @@ from neevai.agent_tools import (
     SandboxTools,
     ToolResult,
     ToolSpec,
-    _screenshot_parts,
+    _model_content,
 )
 
 try:
@@ -96,15 +96,9 @@ class ClaudeTools:
         async def handler(args: dict[str, Any]) -> dict[str, Any]:
             # The sandbox client is synchronous; keep it off the event loop.
             result = await asyncio.to_thread(self.guard.call, spec, args)
-            image = _screenshot_parts(spec.name, result)
-            if image is not None:
-                data, media_type, text = image
-                return {
-                    "content": [
-                        {"type": "image", "data": data, "mimeType": media_type},
-                        {"type": "text", "text": text},
-                    ]
-                }
+            parts = _model_content(spec.name, result)
+            if parts is not None:
+                return {"content": [_mcp_part(p) for p in parts]}
             text = json.dumps(result)
             return {"content": [{"type": "text", "text": text}], "is_error": result is FATAL_RESULT}
 
@@ -115,6 +109,12 @@ class ClaudeTools:
             copy.deepcopy(dict(spec.parameters)),
             annotations=ToolAnnotations(title=spec.title),
         )(handler)
+
+
+def _mcp_part(part: dict[str, str]) -> dict[str, str]:
+    if part["type"] == "image":
+        return {"type": "image", "data": part["data"], "mimeType": part["media_type"]}
+    return {"type": "text", "text": part["text"]}
 
 
 def to_claude(tools: SandboxTools) -> ClaudeTools:

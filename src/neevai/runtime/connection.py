@@ -285,6 +285,7 @@ class SandboxConnection:
             connect_url, api_key, timeout_ms, client=client, sandbox_id=sandbox_id
         )
         self.files = SandboxFiles(self)
+        from neevai.runtime.browser import SandboxBrowser
         from neevai.runtime.code import SandboxCode
         from neevai.runtime.computer import SandboxComputer
         from neevai.runtime.processes import SandboxProcesses
@@ -294,6 +295,7 @@ class SandboxConnection:
         self.processes = SandboxProcesses(self)
         self.code = SandboxCode(self)
         self.computer = SandboxComputer(self)
+        self.browser = SandboxBrowser(self)
         self.pty = SandboxPty(self)
         self.ssh = SandboxSsh(self)
 
@@ -598,6 +600,7 @@ class AsyncSandboxConnection:
             connect_url, api_key, timeout_ms, client=client, sandbox_id=sandbox_id
         )
         self.files = AsyncSandboxFiles(self)
+        from neevai.runtime.browser import AsyncSandboxBrowser
         from neevai.runtime.code import AsyncSandboxCode
         from neevai.runtime.computer import AsyncSandboxComputer
         from neevai.runtime.processes import AsyncSandboxProcesses
@@ -607,6 +610,7 @@ class AsyncSandboxConnection:
         self.processes = AsyncSandboxProcesses(self)
         self.code = AsyncSandboxCode(self)
         self.computer = AsyncSandboxComputer(self)
+        self.browser = AsyncSandboxBrowser(self)
         self.pty = AsyncSandboxPty(self)
         self.ssh = AsyncSandboxSsh(self)
 

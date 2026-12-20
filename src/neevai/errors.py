@@ -160,6 +160,17 @@ class ComputerUseNotEnabledError(NeevAIError):
         )
 
 
+class BrowserNotRunningError(NeevAIError):
+    """Raised by ``sandbox.browser`` when no browser in the sandbox listens for DevTools on port 9222."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "no browser is listening for DevTools in this sandbox: start a Chromium-based browser "
+            "with --remote-debugging-port=9222, its own --user-data-dir and --no-sandbox, "
+            "or run `chromium` in the Playwright template"
+        )
+
+
 def parse_error_body(text: str) -> dict[str, Any] | None:
     """Parses an error response body for ``error_from_status``.
 
