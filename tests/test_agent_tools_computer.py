@@ -548,7 +548,7 @@ class TestClaudeAgentSdk:
             "content": [
                 {"type": "image", "data": PNG_B64, "mimeType": "image/jpeg"},
                 {"type": "text", "text": SIZE_TEXT},
-                {"type": "text", "text": json.dumps({"ok": True})},
+                {"type": "text", "text": "{}"},
             ]
         }
         unchanged = shot_answer({"results": [{"token": TOKEN, "unchanged": True}]})
@@ -605,7 +605,7 @@ class TestOpenAIAgents:
         assert after == [
             self.agents.ToolOutputImage(image_url=f"data:image/jpeg;base64,{PNG_B64}"),
             self.agents.ToolOutputText(text=SIZE_TEXT),
-            self.agents.ToolOutputText(text=json.dumps(POINT)),
+            self.agents.ToolOutputText(text='{"display_x":3,"display_y":4,"x":1,"y":2}'),
         ]
 
     async def test_an_unchanged_screen_is_text_only(self):
@@ -644,7 +644,7 @@ class TestLangChain:
         assert built["computer_type"].invoke({"text": "hi", "screenshot_after": True}) == [
             {"type": "image", "base64": PNG_B64, "mime_type": "image/jpeg"},
             {"type": "text", "text": SIZE_TEXT},
-            {"type": "text", "text": json.dumps({"ok": True})},
+            {"type": "text", "text": "{}"},
         ]
         windows = json.loads(built["computer_windows"].invoke({}))
         assert windows == WINDOWS

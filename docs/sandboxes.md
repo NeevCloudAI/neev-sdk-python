@@ -287,6 +287,7 @@ from playwright.sync_api import sync_playwright
 sandbox.processes.start("chromium", ["--headless=new", "about:blank"])
 
 with sync_playwright() as p:
+    # Waits for the browser to listen; it may still be starting.
     browser = sandbox.browser.connect_playwright(p.chromium)
     page = browser.contexts[0].pages[0]
     page.goto("https://example.com")
@@ -304,8 +305,12 @@ chromium --headless=new --remote-debugging-port=9222 \
 Use your image's browser binary in place of `chromium` (for example `google-chrome`).
 
 `cdp_url()` returns the `url` and `headers` for any other client. Pass the `https` URL as
-it is; the client finds the WebSocket itself. When no browser is running,
-`connect_playwright()` and `version()` raise `BrowserNotRunningError`. Install Playwright
+it is; the client finds the WebSocket itself.
+
+`connect_playwright()` asks for the browser about every 0.5 s until it listens, for up to
+`start_timeout` seconds (15 by default; 0 asks once). After that it raises
+`BrowserNotRunningError`, and so does `version()` when no browser is listening. Its other
+keyword arguments go to Playwright; any `headers` are sent along with the sandbox's own. Install Playwright
 yourself; the SDK does not depend on it. A sandbox allows four DevTools connections at once.
 
 See [`browser_devtools.py`](../examples/browser_devtools.py) · [reference](./api-reference.md#browser-devtools)

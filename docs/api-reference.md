@@ -358,11 +358,11 @@ Chromium-based browser started with `--remote-debugging-port=9222`, its own
 | Method | Returns | Summary |
 | ------ | ------- | ------- |
 | `cdp_url()` | `BrowserCDPEndpoint` | The `https` DevTools `url` and the `headers` to send; pass both to the client unchanged. |
-| `connect_playwright(chromium, **kwargs)` | Playwright `Browser` | Checks the browser is running, then calls `chromium.connect_over_cdp(url, headers=..., **kwargs)`. |
+| `connect_playwright(chromium, *, start_timeout=15.0, **kwargs)` | Playwright `Browser` | Waits up to `start_timeout` seconds for the browser to listen (asking about every 0.5 s; 0 asks once), then calls `chromium.connect_over_cdp(url, headers=..., **kwargs)`. Your `headers` are sent too; the sandbox's auth headers win. |
 | `version()` | `dict` | The browser's DevTools version, such as `Browser`. |
 
-`connect_playwright()` and `version()` raise `BrowserNotRunningError` when no browser
-listens on port 9222. `AsyncSandbox` has the same methods; `connect_playwright` and `version` are
+`version()`, and `connect_playwright()` once `start_timeout` has passed, raise
+`BrowserNotRunningError` when no browser listens on port 9222. `AsyncSandbox` has the same methods; `connect_playwright` and `version` are
 awaited and take Playwright's async `chromium`.
 
 ```python

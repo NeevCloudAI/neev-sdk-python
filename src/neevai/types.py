@@ -1,7 +1,8 @@
+import base64
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
-from pydantic import Base64Bytes, BaseModel
+from pydantic import BaseModel, field_validator
 
 __all__ = [
     "AgentData",
@@ -525,8 +526,14 @@ class ComputerScreenshotData(BaseModel):
     display_height: int | None = None
     # Image width divided by screen width, or by the region width when a region is set.
     scale: float | None = None
-    data: Base64Bytes
+    data: bytes
     token: str | None = None
+
+    @field_validator("data", mode="before")
+    @classmethod
+    def _decode_data(cls, value: object) -> object:
+        # The runtime sends the image as base64 text; raw bytes are kept as they are.
+        return base64.b64decode(value, validate=True) if isinstance(value, str) else value
 
 
 class ComputerScreenshot(BaseModel):

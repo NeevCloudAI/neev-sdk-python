@@ -2,7 +2,7 @@
 Drive the sandbox's browser with Playwright over DevTools.
 
 Creates a sandbox from the Playwright template, starts its browser with ``chromium``,
-waits until DevTools answers, then connects Playwright, fills a page and reads it back.
+then connects Playwright, which waits for the browser to listen, fills a page and reads it back.
 Needs Playwright on this machine (``pip install playwright``); no local browser is used.
 
 Run::
@@ -13,11 +13,9 @@ Run::
 
 from __future__ import annotations
 
-import time
-
 from playwright.sync_api import sync_playwright
 
-from neevai import BrowserNotRunningError, NeevAI
+from neevai import NeevAI
 
 
 def main() -> None:
@@ -25,19 +23,13 @@ def main() -> None:
         sandbox = client.sandboxes.create({"sandbox_template_id": "sb-ubuntu-26-04-playwright"})
         try:
             sandbox.wait_until_ready()
-            # Headless, since this sandbox has no desktop to draw on.
+            # Headless: no window on the desktop is needed.
             sandbox.processes.start("chromium", ["--headless=new", "about:blank"])
-            for _ in range(30):
-                try:
-                    print("browser:", sandbox.browser.version()["Browser"])
-                    break
-                except BrowserNotRunningError:
-                    time.sleep(1)
-            else:
-                raise RuntimeError("the browser never started")
 
             with sync_playwright() as p:
+                # Waits up to start_timeout (15 s) for the browser to start listening.
                 browser = sandbox.browser.connect_playwright(p.chromium)
+                print("browser:", browser.version)
                 page = browser.contexts[0].pages[0]
                 page.set_content("<title>hello from NeevCloud</title><h1>hi</h1>")
                 print("title:", page.title(), "heading:", page.inner_text("h1"))

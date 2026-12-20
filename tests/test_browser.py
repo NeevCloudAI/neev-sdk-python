@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import importlib.abc
+import importlib.machinery
 import sys
+from collections.abc import Sequence
+from types import ModuleType
 from typing import Any
 
 import httpx
@@ -10,6 +14,7 @@ import pytest
 
 from neevai.client import AsyncNeevAI, NeevAI
 from neevai.errors import BrowserNotRunningError, PreconditionFailedError
+from neevai.runtime import browser as browser_module
 from neevai.runtime.connection import AsyncSandboxConnection, SandboxConnection
 from neevai.types import BrowserCDPEndpoint
 from tests.test_sandbox import _mark_ready
@@ -41,6 +46,42 @@ def refused(reason: str) -> Any:
         )
 
     return handle
+
+
+def not_running_then_running(failures: int) -> Any:
+    calls = {"n": 0}
+    refuse = refused("browser_not_running")
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return refuse(request) if calls["n"] <= failures else running(request)
+
+    handle.calls = calls  # type: ignore[attr-defined]
+    return handle
+
+
+class FakeClock:
+    """Stands in for the module's clock and sleeps so waits take no real time."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    async def async_sleep(self, seconds: float) -> None:
+        self.sleep(seconds)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    fake = FakeClock()
+    monkeypatch.setattr(browser_module, "_now", lambda: fake.now)
+    monkeypatch.setattr(browser_module, "_sleep", fake.sleep)
+    monkeypatch.setattr(browser_module, "_async_sleep", fake.async_sleep)
+    return fake
 
 
 def sync_conn(handle: Any = running) -> SandboxConnection:
@@ -103,11 +144,59 @@ def test_connect_playwright_passes_the_url_and_headers():
     assert chromium.calls == [(EXPECTED.url, {"headers": EXPECTED.headers, "timeout": 5000})]
 
 
-def test_connect_playwright_fails_fast_without_a_browser():
+def test_callers_headers_are_sent_and_auth_wins():
+    chromium = FakeChromium()
+    headers = {"X-Trace": "t1", "authorization": "Bearer other", "x-sandbox-id": "sb-2"}
+    sync_conn().browser.connect_playwright(chromium, headers=headers)
+    assert chromium.calls == [(EXPECTED.url, {"headers": {"X-Trace": "t1", **EXPECTED.headers}})]
+    assert headers["authorization"] == "Bearer other"
+
+
+def test_connect_playwright_waits_for_the_browser_to_start(clock: FakeClock):
+    handle = not_running_then_running(3)
+    chromium = FakeChromium()
+    assert sync_conn(handle).browser.connect_playwright(chromium) == "browser"
+    assert handle.calls["n"] == 4
+    assert clock.sleeps == [0.5, 0.5, 0.5]
+
+
+def test_connect_playwright_times_out(clock: FakeClock):
     chromium = FakeChromium()
     with pytest.raises(BrowserNotRunningError):
-        sync_conn(refused("browser_not_running")).browser.connect_playwright(chromium)
+        sync_conn(refused("browser_not_running")).browser.connect_playwright(
+            chromium, start_timeout=1.2
+        )
+    assert clock.sleeps == [0.5, 0.5, pytest.approx(0.2)]
     assert chromium.calls == []
+
+
+def test_a_zero_start_timeout_asks_once(clock: FakeClock):
+    handle = not_running_then_running(1)
+    with pytest.raises(BrowserNotRunningError):
+        sync_conn(handle).browser.connect_playwright(FakeChromium(), start_timeout=0)
+    assert handle.calls["n"] == 1
+    assert clock.sleeps == []
+
+
+@pytest.mark.parametrize(
+    "handle,error",
+    [
+        (refused("other"), PreconditionFailedError),
+        (lambda r: httpx.Response(401, json={"message": "bad key"}), Exception),
+    ],
+)
+def test_other_errors_are_not_retried(clock: FakeClock, handle: Any, error: type[Exception]):
+    calls = {"n": 0}
+
+    def counted(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return handle(request)
+
+    with pytest.raises(error) as exc:
+        sync_conn(counted).browser.connect_playwright(FakeChromium())
+    assert not isinstance(exc.value, BrowserNotRunningError)
+    assert calls["n"] == 1
+    assert clock.sleeps == []
 
 
 async def test_async_browser():
@@ -119,7 +208,21 @@ async def test_async_browser():
     assert chromium.calls == [(EXPECTED.url, {"headers": EXPECTED.headers})]
 
 
-async def test_async_errors():
+async def test_async_waits_times_out_and_merges_headers(clock: FakeClock):
+    handle = not_running_then_running(2)
+    chromium = AsyncFakeChromium()
+    browser = async_conn(handle).browser
+    assert await browser.connect_playwright(chromium, headers={"X-Trace": "t1"}) == "browser"
+    assert chromium.calls == [(EXPECTED.url, {"headers": {"X-Trace": "t1", **EXPECTED.headers}})]
+    assert clock.sleeps == [0.5, 0.5]
+    with pytest.raises(BrowserNotRunningError):
+        await async_conn(refused("browser_not_running")).browser.connect_playwright(
+            chromium, start_timeout=0.7
+        )
+    assert clock.sleeps[2:] == [0.5, pytest.approx(0.2)]
+
+
+async def test_async_errors(clock: FakeClock):
     with pytest.raises(BrowserNotRunningError):
         await async_conn(refused("browser_not_running")).browser.version()
     chromium = AsyncFakeChromium()
@@ -129,9 +232,28 @@ async def test_async_errors():
     assert chromium.calls == []
 
 
-def test_playwright_is_never_imported():
-    sync_conn().browser.connect_playwright(FakeChromium())
-    assert "playwright" not in sys.modules
+class _NoPlaywright(importlib.abc.MetaPathFinder):
+    def find_spec(
+        self, name: str, path: Sequence[str] | None, target: ModuleType | None = None
+    ) -> importlib.machinery.ModuleSpec | None:
+        if name == "playwright" or name.startswith("playwright."):
+            raise AssertionError(f"the SDK imported {name}")
+        return None
+
+
+async def test_playwright_is_never_imported(monkeypatch: pytest.MonkeyPatch):
+    for name in [m for m in sys.modules if m == "playwright" or m.startswith("playwright.")]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setattr(sys, "meta_path", [_NoPlaywright(), *sys.meta_path])
+    with pytest.raises(AssertionError, match="imported playwright"):
+        __import__("playwright")
+    sync = sync_conn().browser
+    sync.cdp_url()
+    sync.version()
+    sync.connect_playwright(FakeChromium())
+    asynchronous = async_conn().browser
+    await asynchronous.version()
+    await asynchronous.connect_playwright(AsyncFakeChromium())
 
 
 def test_sandbox_handle_exposes_the_browser(mock_transport: httpx.Client):
@@ -154,3 +276,10 @@ async def test_async_sandbox_handle_exposes_the_browser(async_mock_transport: ht
     await sb.refresh()
     assert sb.browser.cdp_url().url == "https://sbx.example.com/v1/browser/cdp"
     await client.aclose()
+
+
+async def test_real_sleeps_and_clock_advance():
+    before = browser_module._now()
+    browser_module._sleep(0.01)
+    await browser_module._async_sleep(0.01)
+    assert browser_module._now() - before >= 0.02

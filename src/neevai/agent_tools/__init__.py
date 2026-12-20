@@ -1436,11 +1436,12 @@ def _model_content(name: str, result: Mapping[str, Any]) -> list[dict[str, str]]
     if not isinstance(shot, Mapping):
         return None
     image = cast(Mapping[str, Any], shot)
-    rest = {k: v for k, v in result.items() if k != "screenshot"}
+    # The desktop's own reply without the image, as the MCP server relays it: no ok, sorted, compact.
+    rest = {k: v for k, v in result.items() if k not in ("screenshot", "ok")}
     return [
         {"type": "image", "data": image["data"], "media_type": image["media_type"]},
         {"type": "text", "text": _size_text(image["width"], image["height"])},
-        {"type": "text", "text": json.dumps(rest)},
+        {"type": "text", "text": json.dumps(rest, sort_keys=True, separators=(",", ":"))},
     ]
 
 

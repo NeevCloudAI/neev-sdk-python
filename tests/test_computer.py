@@ -649,3 +649,13 @@ def test_screenshot_after_carries_its_token() -> None:
     assert point.screenshot is not None and point.screenshot.token == TOKEN
     untokened = ComputerScreenshotData.model_validate({**SHOT, "token": None})
     assert untokened.token is None
+
+
+def test_screenshot_data_takes_base64_from_the_wire_or_raw_bytes() -> None:
+    from_wire = ComputerScreenshotData.model_validate(SHOT)
+    built = ComputerScreenshotData(**{**SHOT, "data": PNG})
+    assert from_wire.data == PNG and built.data == PNG
+    assert from_wire == built
+    assert from_wire.model_dump()["data"] == PNG
+    with pytest.raises(ValueError):
+        ComputerScreenshotData.model_validate({**SHOT, "data": "not base64!"})
