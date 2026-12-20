@@ -31,6 +31,7 @@ from neevai.types import (
 
 if TYPE_CHECKING:
     from neevai.resources.sandboxes import AsyncSandboxes, Sandboxes
+    from neevai.runtime.browser import AsyncSandboxBrowser, SandboxBrowser
     from neevai.runtime.code import AsyncSandboxCode, SandboxCode
     from neevai.runtime.computer import AsyncSandboxComputer, SandboxComputer
     from neevai.runtime.connection import (
@@ -489,6 +490,11 @@ class Sandbox:
     def computer(self) -> SandboxComputer:
         """Sees and drives the sandbox desktop; needs a sandbox created with a desktop."""
         return self._connection().computer
+
+    @property
+    def browser(self) -> SandboxBrowser:
+        """Connects Playwright or another DevTools client to the browser running in the sandbox."""
+        return self._connection().browser
 
     @property
     def pty(self) -> SandboxPty:
@@ -1008,6 +1014,11 @@ class AsyncSandbox:
     def computer(self) -> AsyncSandboxComputer:
         """Sees and drives the sandbox desktop; needs a sandbox created with a desktop."""
         return self._connection().computer
+
+    @property
+    def browser(self) -> AsyncSandboxBrowser:
+        """Connects Playwright or another DevTools client to the browser running in the sandbox."""
+        return self._connection().browser
 
     @property
     def pty(self) -> AsyncSandboxPty:

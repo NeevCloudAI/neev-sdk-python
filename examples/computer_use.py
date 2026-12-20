@@ -89,7 +89,7 @@ def main() -> None:
             print("typed into the page:", TEXT)
 
             with open("computer_use.png", "wb") as f:
-                f.write(sandbox.computer.screenshot())
+                f.write(sandbox.computer.screenshot().data)
             print("saved computer_use.png")
 
             result = sandbox.computer.batch(

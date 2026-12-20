@@ -1562,10 +1562,12 @@ with no client context (`sandbox.sandboxes is None`).
 | `stop_process(process_id)` | `StopProcessToolResult \| ToolErrorResult` | SIGTERM; `ok` is `False` if already exited |
 | `list_processes()` | `ListProcessesToolResult \| ToolErrorResult` | `processes`: `process_id`, `command` (the command given to `start_process`, else program and args joined by spaces), `state`, and `exit_code` once exited |
 | `create(sandbox, *, allow_preview=False, allow_rollback=False, allow_processes=False)` | `SandboxTools` | Class method: as the constructor, plus the `computer_*` tools when `sandbox.computer.is_enabled()` is `True`; a check that raises leaves them out. The constructor never enables them |
-| `computer_screenshot(format=None, quality=None)` | `ComputerScreenshotToolResult \| ToolErrorResult` | `data` (base64), `media_type`, `width`, `height` (from `status()`); `format` `jpeg` (default) or `png`, `quality` clamped 1-100, default 80, JPEG only |
-| `computer_click(x, y, button=None, double=None)` | `ComputerClickToolResult \| ToolErrorResult` | Click in screenshot pixels; `button` default `left`, `double` only `True` counts; returns the pointer's `x`, `y` |
-| `computer_type(text)` | `ComputerInputToolResult \| ToolErrorResult` | Types into the focused window; `{"ok": True}` |
-| `computer_key(key)` | `ComputerInputToolResult \| ToolErrorResult` | Key or combination such as `ctrl+l`; `{"ok": True}` |
+| `computer_screenshot(format=None, quality=None, scale_to=None, max_long_edge=None, region=None, if_changed_since=None, changed_region_only=None)` | `ComputerScreenshotToolResult \| ToolErrorResult` | `data` (base64), `media_type`, image `width`, `height`, `token` and the model-facing `text`; `unchanged` with no image when nothing changed since `if_changed_since`; `changed` when known. `format` `jpeg` (default) or `png`, `quality` clamped 1-100, default 80, JPEG only |
+| `computer_click(x, y, button=None, double=None, screenshot_after=None, format=None, scale_to=None, max_long_edge=None)` | `ComputerClickToolResult \| ToolErrorResult` | Click in screenshot pixels; `button` default `left`, `double` only `True` counts; a scale sends `coordinate_space: scaled`; returns `x`, `y`, `display_x`, `display_y`, and `screenshot` with `screenshot_after` (JPEG at 80 unless `format`) |
+| `computer_type(text, screenshot_after=None, format=None, scale_to=None, max_long_edge=None)` | `ComputerInputToolResult \| ToolErrorResult` | Types into the focused window; `{"ok": True}`, plus `screenshot` with `screenshot_after` |
+| `computer_key(key, screenshot_after=None, format=None, scale_to=None, max_long_edge=None)` | `ComputerInputToolResult \| ToolErrorResult` | Key or combination such as `ctrl+l`; `{"ok": True}`, plus `screenshot` with `screenshot_after` |
+| `computer_cursor_position(scale_to=None, max_long_edge=None)` | `ComputerCursorPositionToolResult \| ToolErrorResult` | `x`, `y` in screenshot pixels and `display_x`, `display_y` |
+| `computer_windows()` | `ComputerWindowsToolResult \| ToolErrorResult` | `windows` (`id`, `title`, `x`, `y`, `width`, `height`, `focused`) and `note`; titles are untrusted |
 
 `timeout_s` and `wait_s` accept numbers or plain decimal strings (`"30"`,
 `"2.5"`; ASCII digits, surrounding ASCII whitespace ignored). Called directly,
@@ -1593,9 +1595,10 @@ text, with U+FFFD in place of the bad bytes.
 `AsyncSandboxTools(sandbox: AsyncSandbox, ...)` has the same constructor and
 methods; every tool method, `call` and `create` is a coroutine, `names()` is not.
 A `computer_*` tool returns `{"error": "the desktop is not ready; try again shortly"}`
-for a 503 whose reason is `display_unavailable` or `desktop_unavailable`, or for a
-screenshot without a display size, and `ComputerUseNotEnabledError`'s message when
-the runtime refuses for want of a desktop.
+for a 503 whose reason is `display_unavailable` or `desktop_unavailable`, and
+`ComputerUseNotEnabledError`'s message when the runtime refuses for want of a desktop.
+`computer_screenshot` returns `{"error": "the desktop refused the screenshot (<reason>)"}`
+when the desktop refuses the capture.
 
 | Constant | Type | Description |
 | -------- | ---- | ----------- |
@@ -1649,9 +1652,14 @@ Adapters in `neevai.agent_tools` (each needs its framework, installed through th
 | `DeletePathToolResult` | `ok: Literal[True]` |
 | `ListProcessesToolResult` | `processes: list[ListedProcess]` |
 | `ListedProcess` | `process_id: str`, `command: str`, `state: "running" \| "exited"`, `exit_code: NotRequired[int \| None]` (present once exited) |
-| `ComputerScreenshotToolResult` | `data: str` (base64), `media_type: "image/jpeg" \| "image/png"`, `width: int`, `height: int` |
-| `ComputerClickToolResult` | `x: int`, `y: int` |
-| `ComputerInputToolResult` | `ok: Literal[True]` |
+| `ComputerScreenshotToolResult` | `data: NotRequired[str]` (base64), `media_type: NotRequired["image/jpeg" \| "image/png"]`, `width: NotRequired[int]`, `height: NotRequired[int]`, `token: NotRequired[str]`, `unchanged: NotRequired[bool]`, `changed: NotRequired[ComputerChangedRegion]`, `text: str` |
+| `ComputerImage` | `data: str` (base64), `media_type: "image/jpeg" \| "image/png"`, `width: int`, `height: int` |
+| `ComputerChangedRegion` | `x: int`, `y: int`, `w: int`, `h: int` |
+| `ComputerClickToolResult` | `x: int`, `y: int`, `display_x: NotRequired[int]`, `display_y: NotRequired[int]`, `screenshot: NotRequired[ComputerImage]` |
+| `ComputerInputToolResult` | `ok: Literal[True]`, `screenshot: NotRequired[ComputerImage]` |
+| `ComputerCursorPositionToolResult` | `x: int`, `y: int`, `display_x: NotRequired[int]`, `display_y: NotRequired[int]` |
+| `ComputerWindowsToolResult` | `windows: list[ComputerWindowInfo]`, `note: str` |
+| `ComputerWindowInfo` | `id: int`, `title: str`, `x: int`, `y: int`, `width: int`, `height: int`, `focused: bool` |
 
 `ToolResult` is the union of all of them; `ToolName` is a `Literal` of the
 seventeen tool names.
@@ -2418,7 +2426,7 @@ Compact reviewer index. Each symbol should also appear in
 | `ToolSpec` | frozen dataclass | One tool for a framework adapter, from `specs()` |
 | `FatalGuard` / `FATAL_RESULT` / `FATAL_ERROR` | class / constants | Stops a run at the first exception; the fixed, read-only error result and its text |
 | `neevai.agent_tools.claude` / `.openai_agents` / `.langchain` | modules | `to_claude` / `to_openai_agents` / `to_langchain` |
-| `ToolErrorResult`, `RunCommandToolResult`, `WriteFileToolResult`, `ReadFileToolResult`, `ExposePortToolResult`, `CheckpointToolResult`, `RollbackToolResult`, `StartProcessToolResult`, `ReadProcessOutputToolResult`, `StopProcessToolResult`, `StatPathToolResult`, `MovePathToolResult`, `DeletePathToolResult`, `ListProcessesToolResult`, `ListedProcess`, `ComputerScreenshotToolResult`, `ComputerClickToolResult`, `ComputerInputToolResult` | `TypedDict` | Tool results |
+| `ToolErrorResult`, `RunCommandToolResult`, `WriteFileToolResult`, `ReadFileToolResult`, `ExposePortToolResult`, `CheckpointToolResult`, `RollbackToolResult`, `StartProcessToolResult`, `ReadProcessOutputToolResult`, `StopProcessToolResult`, `StatPathToolResult`, `MovePathToolResult`, `DeletePathToolResult`, `ListProcessesToolResult`, `ListedProcess`, `ComputerScreenshotToolResult`, `ComputerClickToolResult`, `ComputerInputToolResult`, `ComputerCursorPositionToolResult`, `ComputerWindowsToolResult`, `ComputerWindowInfo`, `ComputerImage`, `ComputerChangedRegion` | `TypedDict` | Tool results |
 
 ### Raw client (`transport/lifecycle.py`)
 

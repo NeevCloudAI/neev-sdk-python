@@ -38,6 +38,7 @@ except APIError as e:
 | `APIConnectionError` | The request did not reach the API: DNS, connection reset, unreachable host |
 | `APITimeoutError` | The request ran past the client's `timeout_ms` (a subclass of `APIConnectionError`) |
 | `ComputerUseNotEnabledError` | `sandbox.computer` on a sandbox created without a desktop |
+| `BrowserNotRunningError` | `sandbox.browser` when no browser in the sandbox listens for DevTools on port 9222 |
 | `NeevAIError` | Everything else, such as a missing API key or project, or a wait that timed out |
 
 Calls inside a sandbox, such as `exec` and `files.write`, raise the same classes.
