@@ -23,6 +23,7 @@ uv sync --extra dev
 | `uv run pytest -v`                         | Run all tests                       |
 | `uv run pyright`                           | Static type check (Pyright)         |
 | `uv run mypy`                              | Static type check (mypy)            |
+| `uv run --with playwright pyright tests/typing` and `uv run --with playwright python -m mypy tests/typing` | Type check the Playwright helpers against real Playwright |
 | `uv run python scripts/gen_types.py`       | Regenerate OpenAPI types from specs |
 
 ## Code generation

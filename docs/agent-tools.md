@@ -81,8 +81,9 @@ image content block rather than as text.
 `display_x`, `display_y`), and `computer_type` and `computer_key` return `{"ok": true}`.
 With `screenshot_after`, each also returns the screen after it as `screenshot`, a JPEG
 unless `format` says otherwise. The adapters send it as an image, then its size text, then
-the rest of the result as JSON. A screenshot taken
-with `scale_to` or `max_long_edge` needs the same value on `computer_click`.
+the desktop's reply without the image as compact JSON (`{}` for `computer_type` and
+`computer_key`). A screenshot taken with `scale_to` or `max_long_edge` needs the same value
+on `computer_click`.
 `computer_cursor_position` reports the pointer, and `computer_windows` lists the windows,
 whose titles are set by apps in the sandbox.
 A desktop that is restarting returns `{"error": "the desktop is not ready; try again shortly"}`,

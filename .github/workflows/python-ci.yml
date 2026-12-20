@@ -43,6 +43,10 @@ jobs:
         run: uv run pyright
       - name: Type check (mypy)
         run: uv run mypy
+      - name: Type check against Playwright
+        run: |
+          uv run --with playwright pyright tests/typing
+          uv run --with playwright python -m mypy tests/typing
       - name: Test
         run: uv run pytest -v
       - name: Build package
