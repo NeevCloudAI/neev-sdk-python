@@ -267,6 +267,39 @@ sandbox without a desktop every call raises `ComputerUseNotEnabledError`.
 
 See [`computer_use.py`](../examples/computer_use.py) · [reference](./api-reference.md#computer-use)
 
+### Hand the desktop to a person
+
+When an agent hits a step it can't do, such as a login, a CAPTCHA or an approval, hand
+the desktop to a person. `sandbox.handoff()` returns a link; whoever opens it sees the
+desktop live, uses it, and presses Done. They need no account, so send the link privately
+and never put a secret in `message`.
+
+```python
+handoff = sandbox.handoff(
+    "Log in to Acme and solve the CAPTCHA, then press Done",
+    timeout_seconds=1800,  # 60 to 86400; default 1800
+)
+print("send this link:", handoff.url)  # returned only here
+
+done = sandbox.wait_for_handoff(handoff.id)  # returns once released is True
+print(done.status.value)  # "done", "expired" or "cancelled"
+```
+
+| Behaviour | Details |
+| --- | --- |
+| While a person has control | `sandbox.computer` calls raise `ConflictError` (409) |
+| One at a time | A second handoff raises a 409 `handoff_active` |
+| Ends | When the person presses Done, the link expires, or you call `cancel_handoff` |
+| A paused sandbox | Resumes when the link is opened |
+
+`wait_for_handoff` waits until the handoff ends, which it does by `expires_at` at the latest;
+pass `timeout_ms` to return sooner with `released` still `False`. `cancel_handoff(id)` takes
+the desktop back and stops the link working; if it returns `released=False`, wait before
+using the desktop. `get_handoff(id)` reads a handoff without its link. `AsyncSandbox` has
+the same methods to await.
+
+See [`desktop_handoff.py`](../examples/desktop_handoff.py)
+
 ## Browser DevTools
 
 For web tasks, driving a page's elements is more reliable than clicking on pixels.

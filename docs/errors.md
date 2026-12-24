@@ -30,6 +30,7 @@ except APIError as e:
 | `PermissionDeniedError` | 403: not allowed |
 | `NotFoundError` | 404: no such resource |
 | `ConflictError` | 409: conflicting state, such as a name already in use |
+| `GoneError` | 410: the resource has ended and can no longer be used, such as a finished handoff |
 | `PreconditionFailedError` | 412: a precondition of the call failed |
 | `TooEarlyError` | 425: not ready yet, such as forking an agent that is still provisioning; retry later |
 | `RateLimitError` | 429: too many requests |
@@ -71,6 +72,8 @@ Codes you are likely to handle:
 | `validation_error` | A field failed validation | Fix the request; the message names the field |
 | `sandbox_quota_exceeded` | A quota is used up; `scope` says which | Delete sandboxes you no longer need, or ask for a higher quota |
 | `resource_exhausted` | A sandbox has too many processes or requests in flight (429) | Stop a process, or retry shortly |
+| `handoff_active` | The sandbox already has a handoff (409) | Wait with `wait_for_handoff`, or take it back with `cancel_handoff` |
+| `not_supported` | An operation this sandbox can't do (400) | Use a sandbox that supports it |
 
 The code interpreter sets `reason` when it refuses a run: `context_busy` when the context
 is already running code, and `interpreter_not_enabled` when the sandbox wasn't created

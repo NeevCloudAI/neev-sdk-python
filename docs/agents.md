@@ -114,10 +114,10 @@ Anyone with the URL can open it, so treat it as a secret. See
 
 See [`agent_ports_audit.py`](../examples/agent_ports_audit.py) · [reference](./api-reference.md#clientagents)
 
-## Snapshots and fork
+## Snapshots, fork and restore
 
 Snapshot an agent before a risky change, roll it back in place if the change goes wrong,
-or fork it into a new agent to try something in parallel.
+fork it into a new agent to try something in parallel, or restore a snapshot into a new agent.
 
 ```python
 snap = agent.snapshot({"name": "before-change"}, wait_until_ready=True)
@@ -127,12 +127,16 @@ fork = agent.fork("my-coder-alt")  # a new agent from the current state
 fork.wait_until_ready()
 
 agent.rollback(snap.id)  # back to the snapshot, in place
+
+restored = agent.restore(snap.id, "my-coder-restored")  # a new agent from the snapshot
+restored.wait_until_ready()
 ```
 
 A snapshot starts `Pending`; `wait_until_ready=True` waits until it is `Ready`. The
 fork is a new `Agent` that is `Provisioning` until it is ready, and the source agent keeps
-running. `client.agents.create_snapshot`, `list_snapshots` and `fork` do the same by
-agent id.
+running. `restore` makes a new agent from one of this agent's Ready snapshots, with its
+files and memory; this agent is not changed. `client.agents.create_snapshot`,
+`list_snapshots`, `fork` and `restore` do the same by agent id.
 
 See [`agent_snapshot_fork_rollback.py`](../examples/agent_snapshot_fork_rollback.py) · [reference](./api-reference.md#clientagents)
 

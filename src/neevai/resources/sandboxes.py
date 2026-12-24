@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import math
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from neevai.types import (
     AuditTrail,
     CreateSandboxParams,
     CreateSnapshotParams,
+    Handoff,
     SandboxData,
     SandboxListResponse,
     SandboxMetricsResponse,
@@ -236,6 +238,33 @@ def _snapshot_done(snapshot: Snapshot, snapshot_id: str | UUID) -> bool:
 def _snapshot_timeout(snapshot: Snapshot, snapshot_id: str | UUID, timeout_ms: float) -> str:
     status = getattr(snapshot.status, "value", snapshot.status)
     return f"Snapshot {snapshot_id} was not Ready within {timeout_ms}ms (status: {status})."
+
+
+# The longest the server holds one handoff wait call, and the wait asked for with no deadline.
+_MAX_HANDOFF_WAIT_S = 25
+_DEFAULT_HANDOFF_WAIT_S = 20
+
+
+def _handoffs_path(client: Any, id: str, org_id: str | None, project_id: str | None) -> str:
+    scope = client._resolve_scope(org_id=org_id, project_id=project_id)
+    return f"/api/v1beta1/orgs/{scope.org_id}/projects/{scope.project_id}/sandboxes/{id}/handoffs"
+
+
+def _handoff_deadline(timeout_ms: int | None) -> float | None:
+    if timeout_ms is None:
+        return None
+    if isinstance(timeout_ms, bool) or not math.isfinite(timeout_ms) or timeout_ms < 0:
+        raise NeevAIError(
+            f"wait_for_handoff: timeout_ms must be a non-negative, finite number (got {timeout_ms})."
+        )
+    return time.monotonic() + timeout_ms / 1000.0
+
+
+def _handoff_wait_s(deadline: float | None) -> int:
+    if deadline is None:
+        return _DEFAULT_HANDOFF_WAIT_S
+    left = deadline - time.monotonic()
+    return max(1, min(_MAX_HANDOFF_WAIT_S, math.ceil(left)))
 
 
 class Sandboxes:
@@ -706,6 +735,76 @@ class Sandboxes:
         )
         data = coerce_model(SandboxData, raw)
         return Sandbox(self, data, scope)
+
+    def create_handoff(
+        self,
+        id: str,
+        message: str,
+        timeout_seconds: int | None = None,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Hands the sandbox's desktop to a person and returns the handoff with its ``url``.
+
+        The link is returned only here. Until the handoff ends, computer calls raise a
+        409; wait for it with ``wait_for_handoff``.
+        """
+        body: dict[str, Any] = {"message": message}
+        if timeout_seconds is not None:
+            body["timeout_seconds"] = timeout_seconds
+        raw = self._client._transport.request(
+            "POST", _handoffs_path(self._client, id, org_id, project_id), body=body
+        )
+        return coerce_model(Handoff, raw)
+
+    def get_handoff(
+        self,
+        id: str,
+        handoff_id: str | UUID,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Returns a handoff, without its link."""
+        path = f"{_handoffs_path(self._client, id, org_id, project_id)}/{handoff_id}"
+        return coerce_model(Handoff, self._client._transport.request("GET", path))
+
+    def wait_for_handoff(
+        self,
+        id: str,
+        handoff_id: str | UUID,
+        timeout_ms: int | None = None,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Waits for the person to hand the desktop back and returns the handoff once ``released``.
+
+        By default it waits until the handoff ends, which it does by ``expires_at`` at the
+        latest. With ``timeout_ms`` it may return sooner, with ``released`` still false.
+        """
+        deadline = _handoff_deadline(timeout_ms)
+        path = f"{_handoffs_path(self._client, id, org_id, project_id)}/{handoff_id}/wait"
+        while True:
+            raw = self._client._transport.request(
+                "GET", path, query={"timeout_seconds": _handoff_wait_s(deadline)}
+            )
+            handoff = coerce_model(Handoff, raw)
+            if handoff.released or (deadline is not None and time.monotonic() >= deadline):
+                return handoff
+
+    def cancel_handoff(
+        self,
+        id: str,
+        handoff_id: str | UUID,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Ends a handoff and takes the desktop back; the link stops working.
+
+        A handoff that has already ended is returned unchanged. While ``released`` is
+        false, wait with ``wait_for_handoff`` before using the desktop.
+        """
+        path = f"{_handoffs_path(self._client, id, org_id, project_id)}/{handoff_id}/cancel"
+        return coerce_model(Handoff, self._client._transport.request("POST", path))
 
     def fork(
         self,
@@ -1192,6 +1291,76 @@ class AsyncSandboxes:
         )
         data = coerce_model(SandboxData, raw)
         return AsyncSandbox(self, data, scope)
+
+    async def create_handoff(
+        self,
+        id: str,
+        message: str,
+        timeout_seconds: int | None = None,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Hands the sandbox's desktop to a person and returns the handoff with its ``url``.
+
+        The link is returned only here. Until the handoff ends, computer calls raise a
+        409; wait for it with ``wait_for_handoff``.
+        """
+        body: dict[str, Any] = {"message": message}
+        if timeout_seconds is not None:
+            body["timeout_seconds"] = timeout_seconds
+        raw = await self._client._transport.request(
+            "POST", _handoffs_path(self._client, id, org_id, project_id), body=body
+        )
+        return coerce_model(Handoff, raw)
+
+    async def get_handoff(
+        self,
+        id: str,
+        handoff_id: str | UUID,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Returns a handoff, without its link."""
+        path = f"{_handoffs_path(self._client, id, org_id, project_id)}/{handoff_id}"
+        return coerce_model(Handoff, await self._client._transport.request("GET", path))
+
+    async def wait_for_handoff(
+        self,
+        id: str,
+        handoff_id: str | UUID,
+        timeout_ms: int | None = None,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Waits for the person to hand the desktop back and returns the handoff once ``released``.
+
+        By default it waits until the handoff ends, which it does by ``expires_at`` at the
+        latest. With ``timeout_ms`` it may return sooner, with ``released`` still false.
+        """
+        deadline = _handoff_deadline(timeout_ms)
+        path = f"{_handoffs_path(self._client, id, org_id, project_id)}/{handoff_id}/wait"
+        while True:
+            raw = await self._client._transport.request(
+                "GET", path, query={"timeout_seconds": _handoff_wait_s(deadline)}
+            )
+            handoff = coerce_model(Handoff, raw)
+            if handoff.released or (deadline is not None and time.monotonic() >= deadline):
+                return handoff
+
+    async def cancel_handoff(
+        self,
+        id: str,
+        handoff_id: str | UUID,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Handoff:
+        """Ends a handoff and takes the desktop back; the link stops working.
+
+        A handoff that has already ended is returned unchanged. While ``released`` is
+        false, wait with ``wait_for_handoff`` before using the desktop.
+        """
+        path = f"{_handoffs_path(self._client, id, org_id, project_id)}/{handoff_id}/cancel"
+        return coerce_model(Handoff, await self._client._transport.request("POST", path))
 
     async def fork(
         self,

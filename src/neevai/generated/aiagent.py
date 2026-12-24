@@ -36,6 +36,10 @@ class Code(str, Enum):
     kyc_verification_required_by_owner = "kyc_verification_required_by_owner"
     sandbox_quota_exceeded = "sandbox_quota_exceeded"
     agent_quota_exceeded = "agent_quota_exceeded"
+    precondition_failed = "precondition_failed"
+    handoff_active = "handoff_active"
+    gone = "gone"
+    not_supported = "not_supported"
 
 
 class ErrorResponse(BaseModel):
@@ -136,6 +140,51 @@ class SandboxLabels(RootModel[dict[str, constr(max_length=63)]]):
 
 class SandboxDesktop(BaseModel):
     enabled: bool = Field(..., description="Whether the sandbox has a desktop.")
+
+
+class CreateSandboxHandoffRequest(BaseModel):
+    message: constr(min_length=1, max_length=500) = Field(
+        ..., description="What the person should do, shown to them on the handoff page."
+    )
+    timeout_seconds: conint(ge=60, le=86400) | None = Field(
+        1800, description="How long the link works, in seconds."
+    )
+
+
+class SandboxHandoffStatus(str, Enum):
+    active = "active"
+    done = "done"
+    cancelled = "cancelled"
+    expired = "expired"
+
+
+class SandboxHandoff(BaseModel):
+    id: UUID = Field(..., description="Handoff id.")
+    url: str | None = Field(
+        None,
+        description="Link to send to the person. Returned only when the handoff is created; it\nstops working when the handoff ends.\n",
+    )
+    status: SandboxHandoffStatus
+    message: str = Field(..., description="What the person was asked to do.")
+    expires_at: AwareDatetime = Field(
+        ..., description="When control returns if the person has not finished."
+    )
+    created_at: AwareDatetime = Field(..., description="When the handoff started.")
+    ended_at: AwareDatetime | None = Field(
+        None, description="When the handoff ended; absent while it is active."
+    )
+    released: bool = Field(
+        ...,
+        description="`true` once the handoff has ended and the desktop takes input again.\n",
+    )
+
+
+class RestoreAgentSnapshotRequest(BaseModel):
+    name: constr(pattern=r"^[a-z]([-a-z0-9]*[a-z0-9])?$", min_length=1, max_length=63) = Field(
+        ...,
+        description="Name for the new agent. Must be unique within the project, and a\nvalid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because an agent can also be addressed by\nname and such a name would be read as an id.\n",
+        examples=["my-agent-restored"],
+    )
 
 
 class ExposePortRequest(BaseModel):

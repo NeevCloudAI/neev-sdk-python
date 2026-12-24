@@ -276,6 +276,21 @@ class Agent:
             project_id=self.scope.project_id if self.scope else None,
         )
 
+    def restore(self, snapshot_id: str, name: str) -> Agent:
+        """Restores one of this agent's snapshots into a new agent; this agent is not changed.
+
+        The new agent is Provisioning until it is ready; call ``wait_until_ready()`` on it.
+        """
+        if self.agents is None:
+            raise NeevAIError("Cannot restore an agent handle with no client context.")
+        return self.agents.restore(
+            self.id,
+            snapshot_id,
+            name,
+            org_id=self.scope.org_id if self.scope else None,
+            project_id=self.scope.project_id if self.scope else None,
+        )
+
     def fork(self, name: str) -> Agent:
         """Forks this agent into a new agent seeded from its current state.
 
@@ -621,6 +636,21 @@ class AsyncAgent:
             raise NeevAIError("Cannot list snapshots on an agent handle with no client context.")
         return await self.agents.list_snapshots(
             self.id,
+            org_id=self.scope.org_id if self.scope else None,
+            project_id=self.scope.project_id if self.scope else None,
+        )
+
+    async def restore(self, snapshot_id: str, name: str) -> AsyncAgent:
+        """Restores one of this agent's snapshots into a new agent; this agent is not changed.
+
+        The new agent is Provisioning until it is ready; await ``wait_until_ready()`` on it.
+        """
+        if self.agents is None:
+            raise NeevAIError("Cannot restore an agent handle with no client context.")
+        return await self.agents.restore(
+            self.id,
+            snapshot_id,
+            name,
             org_id=self.scope.org_id if self.scope else None,
             project_id=self.scope.project_id if self.scope else None,
         )

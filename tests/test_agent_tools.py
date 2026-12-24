@@ -293,6 +293,9 @@ ALL_TOOLS = [
     "computer_key",
     "computer_cursor_position",
     "computer_windows",
+    "computer_request_handoff",
+    "computer_wait_for_control",
+    "computer_take_back_control",
 ]
 
 SAFE_TOOLS = ["run_command", "write_file", "read_file", "stat_path", "move_path", "delete_path"]
@@ -331,6 +334,8 @@ def test_public_names():
             "ReadFileToolResult",
             "ExposePortToolResult",
             "CheckpointToolResult",
+            "ComputerHandoffToolResult",
+            "ComputerRequestHandoffToolResult",
             "RollbackToolResult",
             "StartProcessToolResult",
             "ReadProcessOutputToolResult",
@@ -440,7 +445,7 @@ def test_descriptions_and_parameters_are_read_only(mutate: Any):
     for mapping in (DESCRIPTIONS, PARAMETERS, TITLES, run_command, run_command["properties"]):
         with pytest.raises(TypeError, match="read-only"):
             mutate(mapping)
-    assert len(DESCRIPTIONS) == 19 and len(PARAMETERS) == 19 and len(TITLES) == 19
+    assert len(DESCRIPTIONS) == 22 and len(PARAMETERS) == 22 and len(TITLES) == 22
     assert type(run_command["required"]) is not list and isinstance(run_command["required"], list)
     for mutate_list in LIST_MUTATIONS:
         with pytest.raises(TypeError, match="read-only"):
