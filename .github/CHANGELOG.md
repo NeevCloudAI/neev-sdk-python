@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-24
+
 ### Added
 
 - Computer use: `sandbox.computer` takes screenshots and drives the mouse and keyboard of a sandbox created with `desktop={"enabled": True}` (`status`, `screenshot`, `move`, `click`, `drag`, `scroll`, `type`, `key`, `batch`). It raises `ComputerUseNotEnabledError` on a sandbox without a desktop. Sync and async.
@@ -18,11 +20,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Batch steps: `wait_stable` (`quiet_ms`, `timeout_ms`), `key` with `hold: "down"` or `"up"`, and screenshot steps with `region`, `if_changed_since` and `changed_region_only`.
 - Browser DevTools: `sandbox.browser.cdp_url()` returns the DevTools WebSocket URL (`wss://…/v1/browser/cdp`) and headers for Playwright or any CDP client, `connect_playwright(chromium)` connects Playwright to the sandbox's browser, waiting up to `start_timeout` seconds (15 by default) for it to start listening, and `version()` reports it. They raise `BrowserNotRunningError` when no browser listens for DevTools: start any Chromium-based browser with `--remote-debugging-port=9222`, its own `--user-data-dir` and `--no-sandbox` (in the Playwright template, `chromium` does this). Works on your own images and without a desktop. Playwright is not a dependency. Sync and async.
 - Agent tools: `computer_cursor_position` and `computer_windows`, and the computer tools match the sandbox MCP server's: `computer_screenshot` takes `scale_to`, `max_long_edge`, `region`, `if_changed_since` and `changed_region_only` and returns a token; `computer_click`, `computer_type` and `computer_key` take `screenshot_after`, `format`, `scale_to` and `max_long_edge`. The adapters return an unchanged screen as text only and `screenshot_after` as an image.
-
 - Desktop handoff: `sandbox.handoff(message, timeout_seconds=None)` hands the desktop to a person and returns a `Handoff` with the `url` to send them; `wait_for_handoff(handoff_id, timeout_ms=None)` returns once the desktop is released, `cancel_handoff(handoff_id)` takes it back and `get_handoff(handoff_id)` reads one. The same calls are on `client.sandboxes` by id, sync and async. A second handoff raises `ConflictError` with code `handoff_active`, and a computer call while a person has control raises `ConflictError`.
 - Agent tools: on a sandbox with a desktop, `create()` also adds `computer_request_handoff`, `computer_wait_for_control` and `computer_take_back_control`, matching the sandbox MCP server.
 - Agents: `agent.restore(snapshot_id, name)` and `client.agents.restore(id, snapshot_id, name)` make a new agent from one of an agent's Ready snapshots.
 - `GoneError` for HTTP 410, and the `Handoff` and `HandoffStatus` types.
+
+### Changed
+
+- The default HTTP clients keep idle connections for 30 s instead of 5 s, so calls a few seconds apart reuse the connection instead of paying a new TLS handshake. A client you pass in is used as is.
+- The docs are organized by product.
 
 ### Fixed
 
