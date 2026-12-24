@@ -4,6 +4,7 @@ from typing import Any
 import httpx
 
 from neevai.errors import error_from_status, parse_error_body
+from neevai.transport.limits import DEFAULT_LIMITS
 
 SANDBOX_ID_HEADER = "X-Sandbox-Id"
 
@@ -45,7 +46,7 @@ class RuntimeTransport:
         self.api_key = api_key
         self.sandbox_id = sandbox_id
         self.timeout = httpx.Timeout(timeout_ms / 1000.0)
-        self.client = client or httpx.Client()
+        self.client = client or httpx.Client(limits=DEFAULT_LIMITS)
 
     def _auth_headers(self) -> dict[str, str]:
         headers = {"Authorization": f"Bearer {self.api_key}"}
@@ -202,7 +203,7 @@ class AsyncRuntimeTransport:
         self.api_key = api_key
         self.sandbox_id = sandbox_id
         self.timeout = httpx.Timeout(timeout_ms / 1000.0)
-        self.client = client or httpx.AsyncClient()
+        self.client = client or httpx.AsyncClient(limits=DEFAULT_LIMITS)
 
     def _auth_headers(self) -> dict[str, str]:
         headers = {"Authorization": f"Bearer {self.api_key}"}

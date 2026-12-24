@@ -11,6 +11,7 @@ from neevai.errors import (
     error_from_status,
     parse_error_body,
 )
+from neevai.transport.limits import DEFAULT_LIMITS
 from neevai.transport.retry import calculate_backoff, parse_retry_after
 
 
@@ -38,7 +39,7 @@ class ControlTransport:
         self.api_key = api_key
         self.timeout = httpx.Timeout(timeout_ms / 1000.0)
         self.max_retries = max_retries
-        self.client = client or httpx.Client()
+        self.client = client or httpx.Client(limits=DEFAULT_LIMITS)
 
     def close(self) -> None:
         self.client.close()
@@ -146,7 +147,7 @@ class AsyncControlTransport:
         self.api_key = api_key
         self.timeout = httpx.Timeout(timeout_ms / 1000.0)
         self.max_retries = max_retries
-        self.client = client or httpx.AsyncClient()
+        self.client = client or httpx.AsyncClient(limits=DEFAULT_LIMITS)
 
     async def aclose(self) -> None:
         await self.client.aclose()
