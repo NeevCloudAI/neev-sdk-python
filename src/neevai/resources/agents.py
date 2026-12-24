@@ -344,6 +344,31 @@ class Agents:
         data = coerce_model(AgentData, raw)
         return Agent(self, data, scope)
 
+    def restore(
+        self,
+        id: str,
+        snapshot_id: str,
+        name: str,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> Agent:
+        """Restores one of an agent's Ready snapshots into a new agent.
+
+        The new agent gets the snapshot's files and memory and the source's template
+        and configuration; the source is not changed. It is Provisioning until it is
+        ready; call ``wait_until_ready()`` on it before use.
+        """
+        from neevai.handles.agent import Agent
+
+        scope = self._client._resolve_scope(org_id=org_id, project_id=project_id)
+        raw = self._client._transport.request(
+            "POST",
+            f"{_agents_path(scope)}/{id}/snapshots/{snapshot_id}/restore",
+            body={"name": name},
+        )
+        data = coerce_model(AgentData, raw)
+        return Agent(self, data, scope)
+
     def audit(
         self,
         id: str,
@@ -702,6 +727,31 @@ class AsyncAgents:
         scope = self._client._resolve_scope(org_id=org_id, project_id=project_id)
         raw = await self._client._transport.request(
             "POST", f"{_agents_path(scope)}/{id}/fork", body={"name": name}
+        )
+        data = coerce_model(AgentData, raw)
+        return AsyncAgent(self, data, scope)
+
+    async def restore(
+        self,
+        id: str,
+        snapshot_id: str,
+        name: str,
+        org_id: str | None = None,
+        project_id: str | None = None,
+    ) -> AsyncAgent:
+        """Restores one of an agent's Ready snapshots into a new agent asynchronously.
+
+        The new agent gets the snapshot's files and memory and the source's template
+        and configuration; the source is not changed. It is Provisioning until it is
+        ready; await ``wait_until_ready()`` on it before use.
+        """
+        from neevai.handles.agent import AsyncAgent
+
+        scope = self._client._resolve_scope(org_id=org_id, project_id=project_id)
+        raw = await self._client._transport.request(
+            "POST",
+            f"{_agents_path(scope)}/{id}/snapshots/{snapshot_id}/restore",
+            body={"name": name},
         )
         data = coerce_model(AgentData, raw)
         return AsyncAgent(self, data, scope)

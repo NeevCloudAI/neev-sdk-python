@@ -34,7 +34,7 @@ uv run python examples/<script>.py
 ```
 
 Most examples create from `sb-ubuntu-26-04-dev` unless you set `NEEV_SANDBOX_TEMPLATE_ID`.
-The exceptions: `code_interpreter.py`, `computer_use.py`, `browser_devtools.py` and `docker.py` use their own templates,
+The exceptions: `code_interpreter.py`, `computer_use.py`, `desktop_handoff.py`, `browser_devtools.py` and `docker.py` use their own templates,
 `byoi_create.py` and `ssh_tunnel.py` use their own images, `update_resize_egress.py`
 and `agent_patterns/agent_tools_loop.py` use the platform default, `sandbox_labels.py`
 falls back to the first listed template, and
@@ -70,6 +70,7 @@ These need only your credentials. Start with `templates_list.py`.
 | [`process_pool.py`](process_pool.py) | Run processes in parallel, stop them all |
 | [`code_interpreter.py`](code_interpreter.py) | Python runs that keep state, errors as results, a second context |
 | [`computer_use.py`](computer_use.py) | Open Chromium on a sandbox desktop, type into it, save a screenshot |
+| [`desktop_handoff.py`](desktop_handoff.py) | Hand a sandbox's desktop to a person, wait for Done, take it back if they don't answer |
 | [`browser_devtools.py`](browser_devtools.py) | Start the sandbox's browser and drive it with Playwright |
 | [`docker.py`](docker.py) | Start Docker in a sandbox and run a container |
 | [`parallel_fanout.py`](parallel_fanout.py) | Three sandboxes working in parallel |

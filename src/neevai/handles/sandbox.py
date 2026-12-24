@@ -19,6 +19,7 @@ from neevai.types import (
     CreateSnapshotParams,
     ExecResult,
     ExecStreamEvent,
+    Handoff,
     SandboxData,
     SandboxLastCrash,
     SandboxMetricsResponse,
@@ -431,6 +432,43 @@ class Sandbox:
         self._state = next_state._state
         self._invalidate_connection()
         return self
+
+    def handoff(self, message: str, timeout_seconds: int | None = None) -> Handoff:
+        """Hands the desktop to a person and returns the handoff with the ``url`` to send them.
+
+        The link is returned only here. Wait for them with ``wait_for_handoff``.
+        """
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot hand off a sandbox handle with no client context.")
+        return self.sandboxes.create_handoff(
+            self.id, message, timeout_seconds, **self._scope_kwargs()
+        )
+
+    def get_handoff(self, handoff_id: str | UUID) -> Handoff:
+        """Returns a handoff of this sandbox, without its link."""
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot read a handoff with no client context.")
+        return self.sandboxes.get_handoff(self.id, handoff_id, **self._scope_kwargs())
+
+    def wait_for_handoff(self, handoff_id: str | UUID, timeout_ms: int | None = None) -> Handoff:
+        """Returns once the person hands the desktop back, or with ``released`` false after ``timeout_ms``."""
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot wait for a handoff with no client context.")
+        return self.sandboxes.wait_for_handoff(
+            self.id, handoff_id, timeout_ms, **self._scope_kwargs()
+        )
+
+    def cancel_handoff(self, handoff_id: str | UUID) -> Handoff:
+        """Ends a handoff and takes the desktop back; the link stops working."""
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot cancel a handoff with no client context.")
+        return self.sandboxes.cancel_handoff(self.id, handoff_id, **self._scope_kwargs())
+
+    def _scope_kwargs(self) -> dict[str, str | None]:
+        return {
+            "org_id": self.scope.org_id if self.scope else None,
+            "project_id": self.scope.project_id if self.scope else None,
+        }
 
     def fork(self, name: str) -> Sandbox:
         """Forks this sandbox into a new sandbox seeded from its current state."""
@@ -959,6 +997,45 @@ class AsyncSandbox:
         self._state = next_state._state
         await self._invalidate_connection()
         return self
+
+    async def handoff(self, message: str, timeout_seconds: int | None = None) -> Handoff:
+        """Hands the desktop to a person and returns the handoff with the ``url`` to send them.
+
+        The link is returned only here. Wait for them with ``wait_for_handoff``.
+        """
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot hand off a sandbox handle with no client context.")
+        return await self.sandboxes.create_handoff(
+            self.id, message, timeout_seconds, **self._scope_kwargs()
+        )
+
+    async def get_handoff(self, handoff_id: str | UUID) -> Handoff:
+        """Returns a handoff of this sandbox, without its link."""
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot read a handoff with no client context.")
+        return await self.sandboxes.get_handoff(self.id, handoff_id, **self._scope_kwargs())
+
+    async def wait_for_handoff(
+        self, handoff_id: str | UUID, timeout_ms: int | None = None
+    ) -> Handoff:
+        """Returns once the person hands the desktop back, or with ``released`` false after ``timeout_ms``."""
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot wait for a handoff with no client context.")
+        return await self.sandboxes.wait_for_handoff(
+            self.id, handoff_id, timeout_ms, **self._scope_kwargs()
+        )
+
+    async def cancel_handoff(self, handoff_id: str | UUID) -> Handoff:
+        """Ends a handoff and takes the desktop back; the link stops working."""
+        if self.sandboxes is None:
+            raise NeevAIError("Cannot cancel a handoff with no client context.")
+        return await self.sandboxes.cancel_handoff(self.id, handoff_id, **self._scope_kwargs())
+
+    def _scope_kwargs(self) -> dict[str, str | None]:
+        return {
+            "org_id": self.scope.org_id if self.scope else None,
+            "project_id": self.scope.project_id if self.scope else None,
+        }
 
     async def fork(self, name: str) -> AsyncSandbox:
         if self.sandboxes is None:

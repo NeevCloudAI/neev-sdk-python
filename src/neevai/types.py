@@ -43,6 +43,8 @@ __all__ = [
     "RestoreSandboxRequest",
     "SandboxData",
     "SandboxDesktop",
+    "Handoff",
+    "HandoffStatus",
     "SandboxEgressConfig",
     "SandboxEgressRule",
     "SandboxEgressRules",
@@ -159,6 +161,12 @@ from neevai.generated.aiagent import (  # noqa: F401
 )
 from neevai.generated.aiagent import (  # noqa: F401
     SandboxEgressRules as SandboxEgressRules,
+)
+from neevai.generated.aiagent import (  # noqa: F401
+    SandboxHandoff as Handoff,
+)
+from neevai.generated.aiagent import (  # noqa: F401
+    SandboxHandoffStatus as HandoffStatus,
 )
 from neevai.generated.aiagent import (  # noqa: F401
     SandboxLastCrash as SandboxLastCrash,

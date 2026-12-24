@@ -114,6 +114,12 @@ class ConflictError(APIError):
     pass
 
 
+class GoneError(APIError):
+    """410 - The resource has ended and can no longer be used (e.g., a finished handoff)."""
+
+    pass
+
+
 class PreconditionFailedError(APIError):
     """412 - Precondition failed (e.g., unsupported protocol version)."""
 
@@ -219,6 +225,8 @@ def error_from_status(
         return NotFoundError(status_code, body, request_id, **kwargs)
     elif status_code == 409:
         return ConflictError(status_code, body, request_id, **kwargs)
+    elif status_code == 410:
+        return GoneError(status_code, body, request_id, **kwargs)
     elif status_code == 412:
         return PreconditionFailedError(status_code, body, request_id, **kwargs)
     elif status_code == 425:

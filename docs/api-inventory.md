@@ -618,6 +618,17 @@ restored.wait_until_ready()
 **Example:** [`snapshot_fork_restore.py`](../examples/snapshot_fork_restore.py)
 
 
+### `client.sandboxes.create_handoff(id, message, timeout_seconds=None, ...)` / `get_handoff(id, handoff_id, ...)` / `wait_for_handoff(id, handoff_id, timeout_ms=None, ...)` / `cancel_handoff(id, handoff_id, ...)`
+
+Hands a sandbox's desktop to a person. `create_handoff` returns a `Handoff` with its `url`,
+the only time the link is returned. `wait_for_handoff` returns once `released` is `True`, or
+with it still `False` once `timeout_ms` passes. `Handoff` has `id`, `status`
+(`HandoffStatus`: `active`, `done`, `cancelled` or `expired`), `message`, `expires_at`,
+`created_at`, `ended_at` and `released`. A second handoff raises `ConflictError` with code `handoff_active`, and a computer call while
+a person has control raises `ConflictError`. On the handle:
+`sandbox.handoff(message, timeout_seconds=None)`, `get_handoff`, `wait_for_handoff` and
+`cancel_handoff`.
+
 ## Agents resource
 
 Access via `client.agents` (`Agents`). Requires org/project scope.
@@ -696,6 +707,18 @@ forked.wait_until_ready()
 
 A paused or still-provisioning agent raises `ConflictError` (409) or
 `TooEarlyError` (425).
+
+### `client.agents.restore(id, snapshot_id, name, ...)`
+
+Creates a new agent from one of this agent's Ready snapshots, with the snapshot's files and
+memory and the source's template and configuration. Returns the new `Agent`, which is
+`Provisioning` until it is ready. The source agent is not changed. Also on the handle as
+`agent.restore(snapshot_id, name)`.
+
+```python
+restored = client.agents.restore(agent.id, snap.id, "web-restored")
+restored.wait_until_ready()
+```
 
 ### Agent preview ports
 

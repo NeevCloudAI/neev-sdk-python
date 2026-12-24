@@ -41,7 +41,7 @@ result = tools.call(tool_call.name, json.loads(tool_call.arguments))
 | `expose_port` | `allow_preview=True` |
 | `checkpoint`, `rollback` | `allow_rollback=True` |
 | `start_process`, `read_process_output`, `stop_process`, `list_processes` | `allow_processes=True` |
-| `computer_screenshot`, `computer_click`, `computer_type`, `computer_key`, `computer_cursor_position`, `computer_windows` | Built with `SandboxTools.create()` on a sandbox with a desktop |
+| `computer_screenshot`, `computer_click`, `computer_type`, `computer_key`, `computer_cursor_position`, `computer_windows`, `computer_request_handoff`, `computer_wait_for_control`, `computer_take_back_control` | Built with `SandboxTools.create()` on a sandbox with a desktop |
 
 Every tool returns a JSON-serializable dict for the model to read. Mistakes the model can
 fix, such as a missing file, a bad argument or a disabled tool, come back as
@@ -88,6 +88,18 @@ on `computer_click`.
 whose titles are set by apps in the sandbox.
 A desktop that is restarting returns `{"error": "the desktop is not ready; try again shortly"}`,
 and a sandbox that turns out to have no desktop returns `ComputerUseNotEnabledError`'s message.
+
+Three more tools hand the desktop to a person for a step the model can't do, such as a
+login or a CAPTCHA:
+
+| Tool | Does |
+| --- | --- |
+| `computer_request_handoff` | Hands the desktop to a person; returns the `url` to give them, with `handoff_id`, `status`, `released` and `expires_at` |
+| `computer_wait_for_control` | Waits up to `timeout_seconds` (1 to 25, default 20) for the desktop back; call again while `released` is `false` |
+| `computer_take_back_control` | Ends a handoff early and takes the desktop back |
+
+While a person has control, the other `computer_*` tools answer with a conflict error. The handoff
+tools are offered only on a sandbox handle from a client, since they call the sandbox API.
 
 See [`agent_tools_loop.py`](../examples/agent_patterns/agent_tools_loop.py) · [reference](./api-reference.md#sandboxtools-and-asyncsandboxtools)
 

@@ -68,7 +68,7 @@ def _handler(captured: list[tuple[str, str, dict | None, dict]]):
             return httpx.Response(200, json={"items": snaps, "total": 1, "page": 2, "limit": 5})
         if path == f"{PROJECT}/snapshots/{SNAPSHOT_ID}":
             return httpx.Response(200, json=_snapshot("Ready"))
-        if path == f"{BASE}/fork":
+        if path in (f"{BASE}/fork", f"{BASE}/snapshots/{SNAPSHOT_ID}/restore"):
             return httpx.Response(201, json=FORKED)
         return httpx.Response(200, json=AGENT)
 
@@ -194,5 +194,38 @@ async def test_async_agent_snapshots_and_fork():
         ("GET", f"{PROJECT}/snapshots/{SNAPSHOT_ID}"),
         ("GET", f"{BASE}/snapshots"),
         ("POST", f"{BASE}/fork"),
+    ]
+    await client.aclose()
+
+
+def test_agents_restore_makes_a_new_agent_from_the_snapshot():
+    captured: list = []
+    client = _client(captured)
+    restored = client.agents.restore(AGENT_ID, SNAPSHOT_ID, "web-restored")
+    assert restored.id == FORK_ID and restored.status == "Provisioning"
+    agent = client.agents.get(AGENT_ID)
+    again = agent.restore(SNAPSHOT_ID, "web-restored")
+    assert again is not agent and again.id == FORK_ID and agent.id == AGENT_ID
+    restore = (
+        "POST",
+        f"{BASE}/snapshots/{SNAPSHOT_ID}/restore",
+        {"name": "web-restored"},
+        {},
+    )
+    assert captured[0] == restore and captured[2] == restore
+    client.close()
+
+
+async def test_async_agents_restore_makes_a_new_agent_from_the_snapshot():
+    captured: list = []
+    client = _async_client(captured)
+    restored = await client.agents.restore(AGENT_ID, SNAPSHOT_ID, "web-restored")
+    assert restored.id == FORK_ID
+    agent = await client.agents.get(AGENT_ID)
+    assert (await agent.restore(SNAPSHOT_ID, "web-restored")).id == FORK_ID
+    assert [p for _, p, _, _ in captured] == [
+        f"{BASE}/snapshots/{SNAPSHOT_ID}/restore",
+        BASE,
+        f"{BASE}/snapshots/{SNAPSHOT_ID}/restore",
     ]
     await client.aclose()
