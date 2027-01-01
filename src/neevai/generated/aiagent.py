@@ -902,7 +902,7 @@ class CreateSandboxRequest1(BaseModel):
     name: constr(pattern=r"^[a-z]([-a-z0-9]*[a-z0-9])?$", min_length=1, max_length=63) | None = (
         Field(
             None,
-            description="Sandbox name. Optional — when omitted, the server generates one (a\n\"sandbox-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
+            description="Sandbox name. Optional — when omitted, the server generates one (an\n\"sbx-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
             examples=["my-sandbox"],
         )
     )
@@ -952,7 +952,7 @@ class CreateSandboxRequest2(BaseModel):
     name: constr(pattern=r"^[a-z]([-a-z0-9]*[a-z0-9])?$", min_length=1, max_length=63) | None = (
         Field(
             None,
-            description="Sandbox name. Optional — when omitted, the server generates one (a\n\"sandbox-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
+            description="Sandbox name. Optional — when omitted, the server generates one (an\n\"sbx-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
             examples=["my-sandbox"],
         )
     )
@@ -999,7 +999,7 @@ class CreateSandboxRequest3(BaseModel):
     name: constr(pattern=r"^[a-z]([-a-z0-9]*[a-z0-9])?$", min_length=1, max_length=63) | None = (
         Field(
             None,
-            description="Sandbox name. Optional — when omitted, the server generates one (a\n\"sandbox-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
+            description="Sandbox name. Optional — when omitted, the server generates one (an\n\"sbx-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
             examples=["my-sandbox"],
         )
     )
@@ -1049,7 +1049,7 @@ class CreateSandboxRequest4(BaseModel):
     name: constr(pattern=r"^[a-z]([-a-z0-9]*[a-z0-9])?$", min_length=1, max_length=63) | None = (
         Field(
             None,
-            description="Sandbox name. Optional — when omitted, the server generates one (a\n\"sandbox-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
+            description="Sandbox name. Optional — when omitted, the server generates one (an\n\"sbx-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
             examples=["my-sandbox"],
         )
     )
@@ -1099,7 +1099,7 @@ class CreateSandboxRequest5(BaseModel):
     name: constr(pattern=r"^[a-z]([-a-z0-9]*[a-z0-9])?$", min_length=1, max_length=63) | None = (
         Field(
             None,
-            description="Sandbox name. Optional — when omitted, the server generates one (a\n\"sandbox-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
+            description="Sandbox name. Optional — when omitted, the server generates one (an\n\"sbx-\" prefix plus a short random suffix). When provided, must be\na valid DNS name: lowercase alphanumeric characters or '-', starting\nwith a letter, ending with an alphanumeric, max 63 characters. It may\nnot be formatted as a UUID, because a sandbox can also be addressed by\nname and such a name would be read as an id.\n",
             examples=["my-sandbox"],
         )
     )
